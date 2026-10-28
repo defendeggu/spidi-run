@@ -1,0 +1,7 @@
+node_modules
+dist
+*.log
+
+# permanente Daten (Vorlagen: data/*.template.json)
+data/*
+!data/leaderboard.template.json

@@ -1,0 +1,20 @@
+services:
+  spidi-run:
+    build: .
+    image: spidi-run:latest
+    container_name: spidi-run
+    restart: unless-stopped
+    ports:
+      - "${SPIDI_RUN_PORT:-8091}:8091"
+    volumes:
+      # permanente Daten: data/leaderboard.json (git-ignoriert, Vorlage im Repo)
+      - ./data:/app/data
+    # Härtung: nur ./data ist beschreibbar, keine Linux-Capabilities, keine Rechteausweitung
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    mem_limit: 512m
