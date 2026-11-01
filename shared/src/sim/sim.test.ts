@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { entitiesOf } from '../levelSchema';
 import { TEST_LEVEL } from '../levels/testLevel';
 import { initPhysics } from '../physics/world';
 import { BTN, makeInput, type PlayerInput } from '../player/input';
@@ -58,7 +59,7 @@ describe('determinism', () => {
    * (Node, browsers, CI). If this changes, physics or movement changed – and old replays break.
    */
   it('matches the recorded reference hash', () => {
-    expect(runScript(script(2026, 1800))).toMatchInlineSnapshot(`"5114ab7b"`);
+    expect(runScript(script(2026, 1800))).toMatchInlineSnapshot(`"4b879eb8"`);
   });
 });
 
@@ -86,7 +87,7 @@ describe('test level', () => {
     const sim = new Sim(TEST_LEVEL);
     for (let i = 0; i < 60 * 30; i++) sim.step([]);
     for (const pl of sim.platforms) expect(Number.isFinite(pl.pos.x + pl.pos.y + pl.pos.z)).toBe(true);
-    for (const s of TEST_LEVEL.signs) expect(s.text.length).toBeLessThan(90);
+    for (const s of entitiesOf(TEST_LEVEL, 'sign')) expect(s.text.length).toBeLessThan(90);
     sim.dispose();
   });
 });

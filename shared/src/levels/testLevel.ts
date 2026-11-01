@@ -1,5 +1,5 @@
+import { defineLevel, type GreyBox, type MovingPlatformDef } from '../levelSchema';
 import { DEG } from '../math';
-import type { GreyBox, MovingPlatformDef, TestLevelDef } from './types';
 
 /**
  * Grey test level of milestone M1 ("Testgelände"): stairs, gaps, ramps, walls and moving platforms,
@@ -61,23 +61,26 @@ block(8, 9, 4.8, 8.8, -70, -62, 'wall');
 // --- E: moving platform across the chasm to the goal island, a lift up to the tower
 // the deck has an opening in its right wall: the platform starts there
 block(8, 14, 3.8, 4.8, -62, -58);
-platforms.push({ size: [3, 0.5, 3], path: [[11, 4.55, -63.5], [11, 4.55, -80]], speed: 2.5, waitMs: 800 });
+platforms.push({ type: 'platform', size: [3, 0.5, 3], path: [[11, 4.55, -63.5], [11, 4.55, -80]], speed: 2.5, waitMs: 800 });
 block(6, 16, 3.8, 4.8, -92, -82);
 block(6, 9, 4.8, 9.8, -92, -89, 'accent');
-platforms.push({ size: [2, 0.5, 2], path: [[11, 4.55, -90.5], [11, 9.55, -90.5]], speed: 1.5, waitMs: 1000 });
+platforms.push({ type: 'platform', size: [2, 0.5, 2], path: [[11, 4.55, -90.5], [11, 9.55, -90.5]], speed: 1.5, waitMs: 1000 });
 
-export const TEST_LEVEL: TestLevelDef = {
+export const TEST_LEVEL = defineLevel({
   id: 'test',
   name: 'Testgelände',
+  world: 'test',
+  kind: 'test',
+  theme: 'grey',
   spawn: [0, 0, 5],
   spawnYaw: 0,
   killY: -12,
   boxes,
-  platforms,
-  signs: [
-    { at: [0, 0, 1], text: 'Treppe links: einfach hochlaufen. Rechts: hochspringen!' },
-    { at: [0, 1.8, -20.5], text: 'Lücken: Anlauf nehmen. Die letzte schaffst du mit Hechtsprung (Sprung + Rolle).' },
-    { at: [0, 1.8, -44], text: 'Rampen: 20° und 40° gehen, 55° ist zu steil.' },
-    { at: [11, 4.8, -59], text: 'Plattform: aufspringen und mitfahren.' },
+  entities: [
+    ...platforms,
+    { type: 'sign', at: [0, 0, 1], text: 'Treppe links: einfach hochlaufen. Rechts: hochspringen!' },
+    { type: 'sign', at: [0, 1.8, -20.5], text: 'Lücken: Anlauf nehmen. Die letzte schaffst du mit Hechtsprung (Sprung + Rolle).' },
+    { type: 'sign', at: [0, 1.8, -44], text: 'Rampen: 20° und 40° gehen, 55° ist zu steil.' },
+    { type: 'sign', at: [11, 4.8, -59], text: 'Plattform: aufspringen und mitfahren.' },
   ],
-};
+});

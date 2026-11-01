@@ -1,20 +1,42 @@
 import * as THREE from 'three';
-import { angleDiff, DT, EV, makeInput, Sim, stickToWorld, ticks, type PlayerState, type TestLevelDef, type Vec3 } from '@spidi/shared';
+import { angleDiff, DT, EV, GEV, makeInput, Sim, STAR_NAMES, stickToWorld, ticks, type LevelDef, type PlayerState, type StarId, type Vec3 } from '@spidi/shared';
 import { audio } from './audio/audio';
 import { FollowCamera, type FollowTarget } from './camera/followCamera';
 import { input, KEYS } from './input/input';
 import { renderer, renderViewports } from './renderer';
 import { LevelView } from './render/levelView';
 import { SpidiModel, type SpidiPose } from './render/spidi';
+import { EntityView } from './render/entities';
 import { blobTexture } from './render/textures';
 import { DebugOverlay } from './ui/debug';
-import { html, setHtml } from './ui/html';
+import { Hud } from './ui/hud';
+
+export type GameMode = 'adventure' | 'timetrial';
 
 export interface GameOptions {
-  level: TestLevelDef;
+  level: LevelDef;
   /** `?debug=1`: overlay with tuning sliders, collision shapes and free camera */
   debug: boolean;
+  mode: GameMode;
+  /** stars of this level collected in earlier runs */
+  before: readonly StarId[];
 }
+
+/** What the result screen shows. */
+export interface RunResult {
+  level: LevelDef;
+  mode: GameMode;
+  timeMs: number;
+  /** time to the first star (board level:<id>:any) */
+  firstStarMs: number;
+  coins: number;
+  redCoins: number;
+  stars: StarId[];
+  hits: number;
+}
+
+/** after the goal Spidi cheers this long before the result screen comes (s) */
+const CHEER_TIME = 2.2;
 
 /** Snapshot of a player for interpolating between two ticks. */
 interface Snap {
@@ -39,8 +61,10 @@ export class Game {
   private acc = 0;
   private raf = 0;
   private last = 0;
-  private hud: HTMLDivElement;
-  private timeEl: HTMLElement;
+  private hud: Hud;
+  private entities: EntityView;
+  private shake = 0;
+  private cheer = -1;
   private debug: DebugOverlay | null = null;
   /** free-fly camera of the debug overlay (F1) */
   private freeCam = false;
@@ -50,6 +74,7 @@ export class Game {
   private mask = 63;
   paused = false;
   onPause: () => void = () => {};
+  onFinish: (r: RunResult) => void = () => {};
 
   constructor(
     hudLayer: HTMLElement,
@@ -58,6 +83,8 @@ export class Game {
     this.sim = new Sim(opts.level);
     this.view = new LevelView(opts.level);
     this.view.scene.add(this.spidi.group);
+    this.entities = new EntityView(this.sim, opts.before);
+    this.view.scene.add(this.entities.group);
     const p = this.sim.players[0];
     this.prev = snap(p);
     this.cam = new FollowCamera(this.target(p.pos, p.yaw, p));
@@ -70,13 +97,7 @@ export class Game {
     this.blob.renderOrder = 2;
     this.view.scene.add(this.blob);
 
-    this.hud = document.createElement('div');
-    this.hud.className = 'hud run-hud';
-    setHtml(this.hud, html`
-      <div class="hud-tl"><div class="hud-level">${opts.level.name}</div><div class="hud-time" data-h="time">0:00.0</div></div>
-      <div class="hud-hint">${opts.debug ? 'Debug: F1 Freiflug · ' : ''}Esc / Start: Pause</div>`);
-    this.timeEl = this.hud.querySelector<HTMLElement>('[data-h="time"]')!;
-    hudLayer.appendChild(this.hud);
+    this.hud = new Hud(hudLayer, opts.level, `${opts.debug ? 'Debug: F1 Freiflug · ' : ''}Esc / Start: Pause`, opts.before);
     if (opts.debug) this.debug = new DebugOverlay(hudLayer, this);
   }
 
@@ -109,9 +130,15 @@ export class Game {
   /** Starts the level again from the spawn. */
   restart() {
     // a fresh simulation is the simplest and most reliable reset
-    const fresh = new Sim(this.opts.level, 1, this.sim.tuning);
+    const fresh = new Sim(this.opts.level, 1, this.sim.tuning, this.sim.enemyTuning);
+    fresh.invincible = this.sim.invincible;
     this.sim.dispose();
     this.sim = fresh;
+    this.view.scene.remove(this.entities.group);
+    this.entities.dispose();
+    this.entities = new EntityView(fresh, this.opts.before);
+    this.view.scene.add(this.entities.group);
+    this.cheer = -1;
     const p = fresh.players[0];
     this.prev = snap(p);
     this.cam.snap(this.target(p.pos, p.yaw, p));
@@ -138,22 +165,26 @@ export class Game {
     this.mask &= c.held;
     const sim = this.sim;
     const p = sim.players[0];
-    let events = 0;
+    let events = 0, worldEvents = 0;
     let first = true;
     this.acc += dt;
     while (this.acc >= DT) {
       this.acc -= DT;
       this.prev = snap(p);
       const free = this.freeCam;
-      const w = free ? { x: 0, z: 0 } : stickToWorld(c.moveX, c.moveY, this.cam.yaw);
-      const buttons = free ? 0 : (c.held | (first ? c.tapped : 0)) & ~this.mask;
+      // after the goal Spidi stands still and cheers
+      const still = free || sim.run.finished;
+      const w = still ? { x: 0, z: 0 } : stickToWorld(c.moveX, c.moveY, this.cam.yaw);
+      const buttons = still ? 0 : (c.held | (first ? c.tapped : 0)) & ~this.mask;
       sim.step([makeInput(w.x, w.z, buttons)]);
       if (first) input.tickDone();
       first = false;
       events |= p.events;
+      worldEvents |= sim.events;
       if (p.events & EV.respawn) this.prev = snap(p);
     }
     this.sound(events, p);
+    this.worldEvents(worldEvents, dt);
 
     const alpha = this.acc / DT;
     const pos = {
@@ -167,13 +198,72 @@ export class Game {
     const pose: SpidiPose = {
       mode: p.mode, modeTicks: p.modeTicks, speed: Math.hypot(p.vel.x, p.vel.z), vy: p.vel.y, grounded: p.grounded,
       chain: p.chain, events, rollTicks: ticks(sim.tuning.rollMs),
+      attackTicks: p.attackTicks, attackLen: ticks(sim.tuning.attackMs), spinTicks: p.spinTicks, shield: p.shield, invuln: p.invuln, cheer: this.cheer >= 0,
     };
     this.spidi.update(dt, pos, yaw, pose);
     this.placeBlob(pos);
     if (this.freeCam) this.flyFree(dt, c.camX, c.camY);
     else this.cam.update(dt, this.target(pos, yaw, p), { camX: c.camX, camY: c.camY, behind: c.camBehind }, (from, dir, max) => sim.rayDistance(from, dir, max));
-    this.timeEl.textContent = formatTime(sim.time);
+    this.entities.update(dt);
+    this.hud.update(sim, formatTime(sim.runMs / 1000), performance.now());
     this.render(alpha);
+    if (this.cheer >= 0 && (this.cheer += dt) > CHEER_TIME) {
+      this.cheer = -1;
+      this.paused = true;
+      this.onFinish(this.result());
+    }
+  }
+
+  result(): RunResult {
+    const r = this.sim.run;
+    return {
+      level: this.opts.level, mode: this.opts.mode, timeMs: this.sim.runMs, firstStarMs: Math.round(r.firstStarTick * DT * 1000),
+      coins: r.coins, redCoins: r.redCoins, stars: [...r.stars], hits: r.hits,
+    };
+  }
+
+  /** Sounds, messages and camera shake of the world events. */
+  private worldEvents(ev: number, dt: number) {
+    const now = performance.now();
+    const run = this.sim.run;
+    if (ev & GEV.coin) audio.coin();
+    if (ev & GEV.redCoin) {
+      audio.redCoin();
+      this.hud.message(`Rote Münze ${run.redCoins} / 8`, now, 1.4);
+    }
+    if (ev & GEV.redStar) this.hud.message('Alle roten Münzen! Ein Stern ist erschienen.', now, 3);
+    if (ev & GEV.heart || ev & GEV.heal) audio.heart();
+    if (ev & GEV.checkpoint) {
+      audio.checkpoint();
+      this.hud.message('Checkpoint!', now);
+    }
+    if (ev & GEV.crate) audio.crate();
+    if (ev & GEV.enemyDown) audio.enemyDown();
+    if (ev & GEV.reflect) audio.reflect();
+    if (ev & GEV.shoot) audio.shoot();
+    if (ev & GEV.slam) {
+      audio.slam();
+      this.shake = 0.45;
+    }
+    if (ev & GEV.bossHit) {
+      audio.bossHit();
+      const hp = this.sim.boss?.hp ?? 0;
+      if (hp > 0) this.hud.message(hp === 1 ? 'Noch ein Treffer!' : `Treffer! Noch ${hp}.`, now);
+    }
+    if (ev & GEV.bossDown) this.hud.message('König Wackler ist besiegt! Hol dir den Stern.', now, 3);
+    if (ev & GEV.ko) {
+      audio.ko();
+      this.hud.message(run.checkpoint >= 0 ? 'Zurück zum Checkpoint' : 'Nochmal von vorn', now);
+    }
+    if (ev & GEV.star) {
+      const id = run.stars[run.stars.length - 1];
+      if (ev & GEV.finish) {
+        audio.finish();
+        this.cheer = 0;
+      } else audio.star();
+      this.hud.message(`★ ${STAR_NAMES[id]}`, now, 2.6);
+    }
+    this.shake = Math.max(0, this.shake - dt);
   }
 
   private render(alpha: number) {
@@ -182,7 +272,8 @@ export class Game {
     this.view.update(Math.max(0, t), p.pos);
     if (!this.freeCam) {
       const c = this.cam.position;
-      this.camera.position.set(c.x, c.y, c.z);
+      const k = this.shake * 0.5;
+      this.camera.position.set(c.x + Math.sin(this.sim.tick * 1.7) * k, c.y + Math.sin(this.sim.tick * 2.3) * k, c.z);
       this.camera.lookAt(this.cam.focus.x, this.cam.focus.y, this.cam.focus.z);
     }
     renderViewports(this.view.scene, [{ camera: this.camera, rect: [0, 0, 1, 1] }]);
@@ -228,6 +319,11 @@ export class Game {
     if (ev & EV.roll) audio.roll();
     if (ev & EV.dive) audio.dive();
     if (ev & EV.respawn) audio.respawn();
+    if (ev & EV.hurt) audio.hurt();
+    if (ev & EV.attack) audio.attack();
+    if (ev & EV.spin) audio.spin();
+    if (ev & EV.spring) audio.spring();
+    if (ev & EV.bounce) audio.jump(2);
   }
 
   dispose() {
@@ -236,7 +332,8 @@ export class Game {
     input.releasePointer();
     input.pointerTarget = null;
     this.debug?.dispose();
-    this.hud.remove();
+    this.hud.dispose();
+    this.entities.dispose();
     this.spidi.dispose();
     this.view.dispose();
     this.sim.dispose();

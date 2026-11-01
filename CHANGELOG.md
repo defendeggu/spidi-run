@@ -2,6 +2,38 @@
 
 Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.4.0] – 2026-11-01 · M3 Gegner, Kampf, Boss
+
+### Neu
+- Gegner als deterministische Zustandsmaschinen (`shared/src/enemies/`): **Wackler** (patrouilliert, verfolgt Spidi auf seinem Weg), **Stachler** (Stacheln oben: nur Schlag), **Hüpfer** (springt Spidi an, Schlag betäubt nur), **Schütze** (dreht sich zu Spidi, schiesst).
+- Kampf: **Schlag** (□ / X / `F`), **Wirbelattacke** (Schlag halten und loslassen), **Schild** (△ / Y / `E` halten: blockt und wirft Schüsse von vorn zurück), Draufspringen mit Abprallen (gehalten = höher), Stampfen besiegt Gegner.
+- Treffer: Rückstoss, −1 Herz, 1,5 s Unverwundbarkeit mit Blinken.
+- Boss **König Wackler** in 3 Phasen: läuft auf Spidi zu, springt und schlägt eine Schockwelle (überspringen!), sitzt danach benommen da – Stampfen auf den Kopf trifft. Phase 2 ruft zwei Wackler, Phase 3 springt doppelt. Nach dem Sieg erscheint der Bossstern.
+- Boss-Level „Königshügel“ (`w1-boss`), Rangliste `boss:w1-boss` mit Mindestzeit aus Weg + kürzestem Kampf.
+- Alle Gegner- und Bosswerte in `tuning.ts` (`EnemyTuning`), im Debug-Overlay unter „Gegner“ einstellbar.
+- Debug-Overlay: Herzen, Kampfzustand, Münzen, Sterne, Gegner, Bosszustand; „Unverwundbar“, „Herzen voll“, „Zum Checkpoint“, „Zum nächsten Stern“.
+- Prozedurale Gegner- und Bossfiguren, Schwert und Schild an Spidi, Synth-Sounds für Kampf und Boss, Kamerawackeln bei der Schockwelle.
+- Tests: Gegnerverhalten, Draufspringen/Schlag/Wirbel, Schild reflektiert, Boss in 3 Phasen besiegbar, Schockwelle.
+
+## [0.3.0] – 2026-11-01 · M2 Level-Format und erste Welt
+
+### Neu
+- Level-Format nach Konzept Kap. 8 (`shared/src/levelSchema.ts`): Raster-Bausteine `[Art, x, y, z, Drehung, Grösse]` plus Entitäten (Münzen, rote Münzen, Sterne, Herzen, Checkpoints, Federn, Kisten, bewegliche Plattformen, Schilder, Deko, Gegner, Boss). Das Testgelände ist ins neue Format überführt.
+- Baustein-Katalog `shared/src/blocks.ts` (Gras, Erde, Stein, Holz, Wolke, Rampen, Baumstümpfe) und Deko aus dem **Kenney Nature Kit**; `scripts/fetch-assets.mjs` + `scripts/footprints.mjs` (`npm run assets`) erzeugen `client/public/cc0/` und `shared/src/blockFootprints.ts`.
+- Level-Builder mit `InstancedMesh` pro Baustein-Look, prozedurale Wiesen-Texturen, Himmel pro Welt.
+- Sammeln: Münzen (10 heilen ½ Herz, 100 geben einen Stern), 8 rote Münzen (lassen einen Stern erscheinen), Spidi-Sterne, Herzen; Checkpoints; Federn; Kisten (Stampfen oder Schlag); 3 Herzen, Abgrund kostet ein Herz, ohne Herzen zurück zum Checkpoint.
+- **Welt 1 „Klötzchen-Wiese“**: „Inselsprung“, „Brückenweg“, „Wolkenturm“ – je 4 Sterne (Ziel, 100 Münzen, 8 rote Münzen, geheim).
+- HUD (Herzen, Münzen, rote Münzen, Sterne, Zeit, Meldungen), Levelauswahl für Abenteuer und Zeitjagd, Ergebnis mit Medaille und Ranglisten-Eintrag (`level:<id>` und `level:<id>:any`), Fortschritt lokal im Browser.
+- Rangliste mit den echten Levels; `minTimeMs` kommt aus dem Erreichbarkeitstest.
+- `?view=<level>` umkreist das ganze Level, `?view=<level>@star:secret` (bzw. `@<typ>:<nr>`) ein Objekt.
+- Tests: Validierung (Katalog, Überlappung, Spawn, Münzen, Sterne), Erreichbarkeit aller Sterne/roten Münzen/Checkpoints, **Replay-Bot**, der jedes Level in der echten Simulation bis zum Ziel spielt, Spielmechanik (Sammeln, Herzen, Checkpoint, Feder, Kiste).
+
+### Behoben
+- Auf beweglichen Plattformen blieb Spidi an der Kante hängen und konnte nicht darauf laufen (Rapier-Kinematik). Plattformen sind jetzt körperlose, direkt verschobene Collider.
+
+### Geändert
+- Referenz-Hash der Simulation erneuert (Zustand enthält jetzt Herzen, Sammelobjekte und Gegner).
+
 ## [0.2.0] – 2026-10-28 · M1 Bewegung und Kamera im Graulevel
 
 ### Neu

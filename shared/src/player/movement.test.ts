@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initPhysics } from '../physics/world';
 import { Sim } from '../sim/sim';
-import type { GreyBox, MovingPlatformDef, TestLevelDef } from '../levels/types';
+import type { GreyBox, LevelDef, MovingPlatformDef } from '../levelSchema';
 import { BTN, makeInput, NO_INPUT, type PlayerInput } from './input';
 import { DT, EV, ticks } from './player';
 import { DEFAULT_TUNING } from './tuning';
@@ -9,9 +9,9 @@ import { DEFAULT_TUNING } from './tuning';
 beforeAll(() => initPhysics());
 
 /** A big flat floor (top y = 0) plus extra boxes. */
-function level(extra: GreyBox[] = [], platforms: MovingPlatformDef[] = [], spawn: [number, number, number] = [0, 0, 0]): TestLevelDef {
+function level(extra: GreyBox[] = [], platforms: MovingPlatformDef[] = [], spawn: [number, number, number] = [0, 0, 0]): LevelDef {
   return {
-    id: 't', name: 't', spawn, spawnYaw: 0, killY: -20, signs: [], platforms,
+    id: 't', name: 't', world: 'test', kind: 'test', theme: 'grey', spawn, spawnYaw: 0, killY: -20, entities: platforms,
     boxes: [{ at: [0, -0.5, 0], size: [200, 1, 200] }, ...extra],
   };
 }
@@ -165,8 +165,8 @@ describe('jumping', () => {
 describe('coyote time and jump buffer', () => {
   /** Runs off a ledge (top y = 0, edge at z = −3) over a pit; returns the sim when Spidi has left the edge. */
   function offLedge() {
-    const lvl: TestLevelDef = {
-      id: 't', name: 't', spawn: [0, 0, 0], spawnYaw: 0, killY: -50, signs: [], platforms: [],
+    const lvl: LevelDef = {
+      id: 't', name: 't', world: 'test', kind: 'test', theme: 'grey', spawn: [0, 0, 0], spawnYaw: 0, killY: -50,
       boxes: [{ at: [0, -0.5, 0], size: [10, 1, 6] }, { at: [0, -20.5, -20], size: [10, 1, 30] }],
     };
     const sim = new Sim(lvl);
@@ -301,7 +301,7 @@ describe('collision', () => {
   });
 
   it('a moving platform carries Spidi along', () => {
-    const plat: MovingPlatformDef = { size: [3, 0.5, 3], path: [[0, 1.25, 0], [10, 1.25, 0]], speed: 2 };
+    const plat: MovingPlatformDef = { type: 'platform', size: [3, 0.5, 3], path: [[0, 1.25, 0], [10, 1.25, 0]], speed: 2 };
     const sim = new Sim({ ...level([], [plat], [0, 1.6, 0]), boxes: [] });
     run(sim, 120);
     const p = sim.players[0];
@@ -312,8 +312,24 @@ describe('collision', () => {
     sim.dispose();
   });
 
+  it('Spidi walks from the ground onto a platform and on it, also while it moves', () => {
+    // a slow platform, flush with the floor next to it
+    const plat: MovingPlatformDef = { type: 'platform', size: [3, 0.5, 3], path: [[0, -0.25, -5], [10, -0.25, -5]], speed: 0.3 };
+    const sim = new Sim({ ...level([], [plat]), boxes: [{ at: [0, -0.5, 0], size: [6, 1, 6] }] });
+    run(sim, 90, makeInput(0, -0.5));
+    const p = sim.players[0];
+    expect(p.groundId).toBe(sim.platforms[0].id);
+    expect(p.pos.z).toBeLessThan(-4.3);
+    // walking sideways on the moving platform: Spidi moves relative to it
+    const rel = () => p.pos.x - sim.platforms[0].pos.x;
+    const before = rel();
+    run(sim, 20, makeInput(-0.4, 0));
+    expect(rel()).toBeLessThan(before - 0.4);
+    sim.dispose();
+  });
+
   it('a fall into the abyss returns Spidi to the last safe ground', () => {
-    const lvl: TestLevelDef = { ...level(), boxes: [{ at: [0, -0.5, 0], size: [4, 1, 4] }] };
+    const lvl: LevelDef = { ...level(), boxes: [{ at: [0, -0.5, 0], size: [4, 1, 4] }] };
     const sim = new Sim(lvl);
     let back: { y: number; z: number } | null = null;
     run(sim, 300, fwd(), () => {

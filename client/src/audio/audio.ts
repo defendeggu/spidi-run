@@ -21,11 +21,11 @@ class Audio {
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
   }
 
-  /** A tone gliding from f0 to f1 Hz. */
-  private tone(f0: number, f1: number, dur: number, type: OscillatorType = 'square', vol = 0.3) {
+  /** A tone gliding from f0 to f1 Hz, starting `delay` seconds from now. */
+  private tone(f0: number, f1: number, dur: number, type: OscillatorType = 'square', vol = 0.3, delay = 0) {
     const c = this.ctx;
     if (!c || !this.master || this.muted) return;
-    const t = c.currentTime;
+    const t = c.currentTime + delay;
     const o = c.createOscillator();
     const g = c.createGain();
     o.type = type;
@@ -80,6 +80,64 @@ class Audio {
   }
   respawn() {
     this.tone(880, 220, 0.4, 'triangle', 0.2);
+  }
+  coin() {
+    this.tone(988, 988, 0.06, 'square', 0.1);
+    this.tone(1319, 1319, 0.16, 'square', 0.1, 0.06);
+  }
+  redCoin() {
+    [880, 1109, 1319, 1760].forEach((f, i) => this.tone(f, f, 0.08, 'triangle', 0.18, i * 0.05));
+  }
+  star() {
+    [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => this.tone(f, f * 1.01, 0.18, 'square', 0.12, i * 0.08));
+  }
+  /** a short fanfare when the level is done */
+  finish() {
+    [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => this.tone(f, f, i === 6 ? 0.6 : 0.16, 'square', 0.12, i * 0.13));
+  }
+  heart() {
+    this.tone(660, 990, 0.2, 'sine', 0.25);
+    this.tone(990, 1320, 0.2, 'sine', 0.2, 0.1);
+  }
+  checkpoint() {
+    [660, 880, 1320].forEach((f, i) => this.tone(f, f, 0.12, 'triangle', 0.2, i * 0.07));
+  }
+  spring() {
+    this.tone(180, 720, 0.35, 'sine', 0.35);
+  }
+  crate() {
+    this.noise(0.18, 900, 0.45, 'bandpass');
+    this.tone(220, 110, 0.12, 'square', 0.12);
+  }
+  enemyDown() {
+    this.tone(700, 160, 0.18, 'square', 0.16);
+  }
+  hurt() {
+    this.tone(520, 180, 0.35, 'sawtooth', 0.2);
+  }
+  attack() {
+    this.noise(0.12, 2600, 0.2, 'highpass');
+  }
+  spin() {
+    this.noise(0.45, 1600, 0.25, 'bandpass');
+    this.tone(300, 900, 0.4, 'triangle', 0.08);
+  }
+  reflect() {
+    this.tone(1400, 2200, 0.12, 'triangle', 0.25);
+  }
+  shoot() {
+    this.tone(260, 140, 0.12, 'square', 0.12);
+  }
+  slam() {
+    this.tone(90, 30, 0.6, 'sine', 0.7);
+    this.noise(0.5, 220, 0.6);
+  }
+  bossHit() {
+    this.tone(300, 80, 0.5, 'sawtooth', 0.3);
+    this.tone(1200, 400, 0.3, 'square', 0.12, 0.05);
+  }
+  ko() {
+    [523, 440, 349, 262].forEach((f, i) => this.tone(f, f * 0.98, 0.2, 'triangle', 0.2, i * 0.16));
   }
   menuMove() {
     this.tone(600, 650, 0.04, 'square', 0.06);

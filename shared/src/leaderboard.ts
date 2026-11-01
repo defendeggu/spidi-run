@@ -1,3 +1,8 @@
+import { bossMinMs } from './enemies/boss';
+import { WORLDS } from './levels/index';
+import { reachLevel } from './levels/reach';
+import { DEFAULT_ENEMY_TUNING } from './player/tuning';
+
 /**
  * Permanent leaderboard (concept 6.3). Boards: `level:<id>` (start to goal portal), `level:<id>:any`
  * (any star), `level:<id>:assist` (assist mode), `boss:<id>`, `world:<id>`. Every board names a ranked
@@ -35,8 +40,23 @@ export interface RankedCatalogue {
   worlds: Ranked[];
 }
 
-/** Ranked content of the game. Still empty: the first ranked levels arrive with world 1 (M2). */
-export const RANKED: RankedCatalogue = { levels: [], bosses: [], worlds: [] };
+/** Ranked content of the game: the levels and bosses of all worlds, minimum times from the reachability test. */
+export const RANKED: RankedCatalogue = buildRanked();
+
+function buildRanked(): RankedCatalogue {
+  const cat: RankedCatalogue = { levels: [], bosses: [], worlds: [] };
+  for (const w of WORLDS) {
+    let sum = 0;
+    for (const l of w.levels) {
+      let minTimeMs = reachLevel(l).minTimeMs;
+      if (l.kind === 'boss') minTimeMs += bossMinMs(DEFAULT_ENEMY_TUNING);
+      sum += minTimeMs;
+      (l.kind === 'boss' ? cat.bosses : cat.levels).push({ id: l.id, name: l.name, minTimeMs });
+    }
+    cat.worlds.push({ id: w.id, name: w.name, minTimeMs: sum });
+  }
+  return cat;
+}
 
 export interface BoardInfo {
   id: string;

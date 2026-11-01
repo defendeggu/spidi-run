@@ -1,5 +1,5 @@
 import type { Vec3 } from '../math';
-import type { MovingPlatformDef } from './types';
+import type { MovingPlatformDef } from '../levelSchema';
 
 /**
  * Position of a moving platform at a simulation time: back and forth along its path with a pause at

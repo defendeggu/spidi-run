@@ -15,6 +15,14 @@ export interface SpidiPose {
   events: number;
   /** length of a roll in ticks (from the tuning) */
   rollTicks: number;
+  /** remaining ticks of the slash / spin, the shield is up, blinking after a hit */
+  attackTicks?: number;
+  attackLen?: number;
+  spinTicks?: number;
+  shield?: boolean;
+  invuln?: number;
+  /** the level is done: arms up */
+  cheer?: boolean;
 }
 
 /**
@@ -32,6 +40,9 @@ export class SpidiModel {
   private squash = 1;
   private squashVel = 0;
   private spin = 0;
+  private sword: THREE.Group;
+  private shieldMesh: THREE.Mesh;
+  private time = 0;
 
   constructor(color = SPIDI_COLORS[0]) {
     const skin = new THREE.MeshLambertMaterial({ color });
@@ -77,6 +88,20 @@ export class SpidiModel {
     ball.position.set(0, 0.64, 0.02);
     this.body.add(stalk, ball);
 
+    // sword in the right hand, shield on the left (world 1 items, concept 3.4)
+    this.sword = new THREE.Group();
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.1), new THREE.MeshLambertMaterial({ color: '#dfe6ee', emissive: '#222831' }));
+    blade.position.y = 0.3;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.24), new THREE.MeshLambertMaterial({ color: '#ffcf3a' }));
+    guard.position.y = 0.05;
+    this.sword.add(blade, guard);
+    this.sword.position.set(0, 0, 0);
+    this.hands[1].add(this.sword);
+    this.shieldMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.06, 18), new THREE.MeshLambertMaterial({ color: '#3a7bd5', emissive: '#0b1a33' }));
+    this.shieldMesh.rotation.z = Math.PI / 2;
+    this.shieldMesh.position.set(-0.08, 0, 0);
+    this.hands[0].add(this.shieldMesh);
+
     this.group.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) o.castShadow = true;
     });
@@ -84,8 +109,11 @@ export class SpidiModel {
 
   /** Places and animates the figure for a frame. */
   update(dt: number, pos: { x: number; y: number; z: number }, yaw: number, s: SpidiPose) {
+    this.time += dt;
     this.group.position.set(pos.x, pos.y, pos.z);
     this.group.rotation.y = yaw;
+    // blinking while invulnerable after a hit
+    this.group.visible = !(s.invuln && s.invuln > 0 && Math.floor(this.time * 14) % 2 === 0);
 
     // squash & stretch: kicked by events, springs back to 1
     if (s.events & (EV.jump | EV.doubleJump | EV.tripleJump)) this.squash = 1.3;
@@ -112,6 +140,26 @@ export class SpidiModel {
     // in the air the hands go up
     const air = s.grounded ? 0 : 1;
     for (const hand of this.hands) hand.position.y = -0.08 + air * 0.22;
+    // shield: left hand in front of the body; slash: the right hand swings from right to left
+    const left = this.hands[0], right = this.hands[1];
+    left.position.x = -0.45;
+    right.position.x = 0.45;
+    if (s.shield) left.position.set(-0.18, 0.02, -0.42);
+    this.shieldMesh.rotation.set(0, s.shield ? Math.PI / 2 : 0, Math.PI / 2);
+    this.sword.rotation.set(0, 0, 0);
+    if (s.attackTicks && s.attackLen) {
+      const f = 1 - s.attackTicks / s.attackLen;
+      const a = -1.2 + f * 2.6;
+      right.position.set(Math.cos(a) * 0.5, 0.05, -Math.abs(Math.sin(a)) * 0.45 - 0.1);
+      this.sword.rotation.set(-Math.PI / 2, 0, -a);
+    } else if (s.spinTicks) {
+      right.position.set(0.55, 0, -0.1);
+      this.sword.rotation.set(0, 0, -Math.PI / 2);
+    }
+    if (s.cheer) {
+      left.position.set(-0.4, 0.45, 0);
+      right.position.set(0.4, 0.45, 0);
+    }
 
     // whole-body rotations of the special moves
     let pitch = 0;
@@ -127,7 +175,13 @@ export class SpidiModel {
       // spin while hanging in the air, then drop
       this.spin += dt * 30 * (ticks < 12 ? 1 : 0);
       lean = 0;
+    } else if (s.spinTicks) {
+      this.spin += dt * 26;
     } else this.spin = 0;
+    if (s.mode === 'hurt') {
+      pitch = 0.5;
+      lean = 0;
+    }
     this.pivot.rotation.set(pitch - lean, this.spin, 0);
   }
 

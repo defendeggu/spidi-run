@@ -291,3 +291,39 @@ table.keys small { color: var(--muted); }
 .touch-mini { width: 52px; height: 52px; border-radius: 14px; border: 2px solid rgba(255,255,255,.5); background: rgba(10,16,50,.45); font-size: 22px; touch-action: none; }
 .touch-rotate { display: none; position: absolute; inset: 0; background: rgba(5, 8, 30, .92); color: #fff; font: 700 22px Arial, sans-serif; align-items: center; justify-content: center; text-align: center; pointer-events: auto; }
 @media (orientation: portrait) { .touch-rotate { display: flex; } }
+
+/* ------------------------------------------------------------ M2/M3: hearts, coins, stars, messages */
+.run-hud .hud-hearts { margin-top: 4px; font-style: normal; }
+.run-hud .heart { display: inline-block; width: 30px; height: 28px; margin-right: 3px; font-style: normal; position: relative; }
+.run-hud .heart::before { content: '♥'; position: absolute; inset: 0; font: 30px/28px Arial, sans-serif; color: rgba(0, 0, 0, 0.45); text-shadow: none; }
+.run-hud .heart.full::before { color: #ff3b5c; text-shadow: 2px 2px 0 #6a0016; }
+.run-hud .heart.half::before { background: linear-gradient(90deg, #ff3b5c 50%, rgba(0, 0, 0, 0.45) 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.run-hud .hud-coins { font-size: 24px; margin-top: 2px; }
+.run-hud .hud-coins span { margin-right: 16px; }
+.run-hud .coin { display: inline-block; width: 18px; height: 18px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; background: radial-gradient(circle at 35% 35%, #fff3a0, #ffcc00 50%, #b88600); border: 2px solid #7a5800; }
+.run-hud .coin.red { background: radial-gradient(circle at 35% 35%, #ffb0b0, #ff3b3b 50%, #9a0d0d); border-color: #5a0000; }
+.run-hud .hud-tr { position: absolute; right: 18px; top: 12px; text-align: right; }
+.run-hud .hud-stars .star { font-style: normal; font-size: 34px; color: rgba(0, 0, 0, 0.4); margin-left: 4px; text-shadow: none; }
+.run-hud .hud-stars .star.old { color: rgba(143, 200, 255, 0.85); }
+.run-hud .hud-stars .star.got { color: #ffe066; text-shadow: 2px 2px 0 #8a5a00; }
+.run-hud .hud-msg { top: 20%; font-size: 30px; color: #fff; }
+.debug ~ .run-hud .hud-tr, .run-hud:has(~ .debug) .hud-tr { right: 330px; }
+
+/* level choice and results */
+.levels { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 10px; }
+.level-pick { display: grid; grid-template-columns: 40px 1fr auto 80px; align-items: center; gap: 10px; text-align: left; }
+.level-pick .lv-num { font-size: 22px; color: var(--gold); text-align: center; }
+.level-pick .lv-stars i, .result-stars i { font-style: normal; color: rgba(255, 255, 255, 0.2); margin-left: 2px; }
+.level-pick .lv-stars i.got, .result-stars i.got { color: #ffe066; }
+.result-stars i.old { color: rgba(143, 200, 255, 0.85); }
+.result-stars i.new { animation: blink 0.8s 3; }
+.level-pick .lv-best { font-size: 14px; color: var(--muted); text-align: right; }
+.stars-total { color: #ffe066; margin-left: 8px; font-size: 0.8em; }
+.results-panel .result-level { color: var(--muted); }
+.results-panel .result-time { font-family: var(--race); font-style: italic; font-size: 44px; margin: 4px 0 8px; }
+.results-panel .result-time.gold small { color: #ffd23f; }
+.results-panel .result-time.silver small { color: #d6dde6; }
+.results-panel .result-time.bronze small { color: #d48a4f; }
+.results-panel .result-time small { font-size: 20px; }
+.submit-row { display: flex; gap: 8px; margin-top: 8px; }
+.submit-row input { flex: 1; font: inherit; padding: 6px 8px; background: #16205a; color: #fff; border: 1px solid var(--line); border-radius: 4px; }

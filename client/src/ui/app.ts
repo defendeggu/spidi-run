@@ -1,13 +1,14 @@
-import { TEST_LEVEL, type TestLevelDef } from '@spidi/shared';
+import type { LevelDef } from '@spidi/shared';
 import { audio } from '../audio/audio';
-import { Game } from '../game';
+import { Game, type GameMode, type RunResult } from '../game';
 import { input } from '../input/input';
 import { isTouchDevice, TouchControls } from '../input/touch';
 import { Backdrop } from './backdrop';
 import { html, setHtml, type SafeHtml } from './html';
 import { MenuNav } from './menuNav';
-import { showControls, showCredits, showLeaderboard, showMain, showTimeTrial } from './menus';
+import { showControls, showCredits, showLeaderboard, showMain, showResults, showWorld } from './menus';
 import { savePrefs } from './prefs';
+import { loadProgress, recordRun } from './progress';
 
 /**
  * Menu and game orchestration (like Spidi Race). The screens live in menus.ts; they receive the App
@@ -56,15 +57,15 @@ export class App {
   showControls() { showControls(this); }
   showCredits() { showCredits(this); }
   showLeaderboard() { showLeaderboard(this); }
-  showTimeTrial() { showTimeTrial(this); }
+  showWorld(mode: GameMode) { showWorld(this, mode); }
 
   // ---------------------------------------------------------------- running a game
 
-  /** Adventure: until world 1 exists (M2) it starts the grey test level. */
-  startLevel(level: TestLevelDef = TEST_LEVEL) {
+  startLevel(level: LevelDef, mode: GameMode = 'adventure') {
     this.backdrop.hide();
     this.game?.dispose();
-    const game = new Game(this.hudLayer, { level, debug: this.debug });
+    const before = loadProgress().stars[level.id] ?? [];
+    const game = new Game(this.hudLayer, { level, debug: this.debug, mode, before });
     this.game = game;
     this.ui.className = 'hidden';
     this.ui.innerHTML = '';
@@ -78,7 +79,16 @@ export class App {
       document.documentElement.requestFullscreen?.().catch(() => {});
     }
     game.onPause = () => this.pause();
+    game.onFinish = (r) => this.finished(r);
     game.start();
+  }
+
+  private finished(r: RunResult) {
+    input.releasePointer();
+    const before = loadProgress().stars[r.level.id] ?? [];
+    recordRun(r.level.id, r.stars, r.timeMs);
+    showResults(this, r, before);
+    this.ui.classList.add('dim');
   }
 
   private pause() {

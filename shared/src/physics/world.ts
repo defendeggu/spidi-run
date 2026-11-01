@@ -16,14 +16,11 @@ export function initPhysics(): Promise<void> {
   return ready;
 }
 
-export interface BoxShape {
-  kind: 'box';
-  /** centre */
-  at: Vec3;
-  half: Vec3;
-  rot: Quat;
-  dynamic: boolean;
-}
+/** Collision shapes as the debug overlay draws them. */
+export type DebugShape =
+  | { kind: 'box'; id: number; at: Vec3; half: Vec3; rot: Quat; dynamic: boolean }
+  | { kind: 'hull'; id: number; points: Vec3[] }
+  | { kind: 'cylinder'; id: number; at: Vec3; halfHeight: number; radius: number };
 
 export interface CharacterOptions {
   radius: number;
@@ -113,8 +110,9 @@ export class Character {
 export class PhysicsWorld {
   private world = new RAPIER.World({ x: 0, y: 0, z: 0 });
   private ids = new Map<number, number>();
-  private kinematic = new Map<number, RAPIER.RigidBody>();
-  readonly shapes: BoxShape[] = [];
+  private kinematic = new Map<number, RAPIER.Collider>();
+  private colliders = new Map<number, RAPIER.Collider>();
+  readonly shapes: DebugShape[] = [];
   private nextId = 0;
 
   constructor() {
@@ -129,33 +127,59 @@ export class PhysicsWorld {
     return c ? (this.ids.get(c.handle) ?? -1) : -1;
   }
 
+  private register(c: RAPIER.Collider) {
+    const id = this.nextId++;
+    this.ids.set(c.handle, id);
+    this.colliders.set(id, c);
+    return id;
+  }
+
   /** Static box; returns its collider id. */
   addBox(at: Vec3, half: Vec3, rot: Quat): number {
-    const id = this.nextId++;
-    const c = this.world.createCollider(RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setTranslation(at.x, at.y, at.z).setRotation(rot));
-    this.ids.set(c.handle, id);
-    this.shapes.push({ kind: 'box', at: { ...at }, half: { ...half }, rot: { ...rot }, dynamic: false });
+    const id = this.register(this.world.createCollider(RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setTranslation(at.x, at.y, at.z).setRotation(rot)));
+    this.shapes.push({ kind: 'box', id, at: { ...at }, half: { ...half }, rot: { ...rot }, dynamic: false });
     return id;
+  }
+
+  /** Static convex hull of some points (ramps); returns its collider id. */
+  addHull(points: Vec3[]): number {
+    const desc = RAPIER.ColliderDesc.convexHull(new Float32Array(points.flatMap((p) => [p.x, p.y, p.z])));
+    if (!desc) throw new Error('degenerate hull');
+    const id = this.register(this.world.createCollider(desc));
+    this.shapes.push({ kind: 'hull', id, points: points.map((p) => ({ ...p })) });
+    return id;
+  }
+
+  /** Static upright cylinder; returns its collider id. */
+  addCylinder(at: Vec3, halfHeight: number, radius: number): number {
+    const id = this.register(this.world.createCollider(RAPIER.ColliderDesc.cylinder(halfHeight, radius).setTranslation(at.x, at.y, at.z)));
+    this.shapes.push({ kind: 'cylinder', id, at: { ...at }, halfHeight, radius });
+    return id;
+  }
+
+  /** Switches a collider off (broken crate) or on again. */
+  setEnabled(id: number, on: boolean) {
+    this.colliders.get(id)?.setEnabled(on);
+  }
+
+  isEnabled(id: number) {
+    return this.colliders.get(id)?.isEnabled() ?? false;
   }
 
   /** Moving box (platforms); moved with setKinematic. Returns its collider id. */
   addKinematicBox(at: Vec3, half: Vec3): number {
-    const id = this.nextId++;
-    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(at.x, at.y, at.z));
-    const c = this.world.createCollider(RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z), body);
-    this.ids.set(c.handle, id);
-    this.kinematic.set(id, body);
-    this.shapes.push({ kind: 'box', at: { ...at }, half: { ...half }, rot: { x: 0, y: 0, z: 0, w: 1 }, dynamic: true });
+    // a collider without a rigid body, moved directly: Rapier's character controller treats it like
+    // fixed ground (on a kinematic body Spidi got stuck at its edge and could not walk on it)
+    const c = this.world.createCollider(RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setTranslation(at.x, at.y, at.z));
+    const id = this.register(c);
+    this.kinematic.set(id, c);
+    this.shapes.push({ kind: 'box', id, at: { ...at }, half: { ...half }, rot: { x: 0, y: 0, z: 0, w: 1 }, dynamic: true });
     return id;
   }
 
   setKinematic(id: number, at: Vec3) {
-    const b = this.kinematic.get(id);
-    if (!b) return;
-    // teleport instead of a kinematic velocity: with a velocity the character controller
-    // intermittently blocks the carried movement on the platform (Rapier 0.21)
-    b.setTranslation(at, true);
-    b.setNextKinematicTranslation(at);
+    // teleported every tick; Spidi is carried along by stepPlayer
+    this.kinematic.get(id)?.setTranslation(at);
   }
 
   isKinematic(id: number) {

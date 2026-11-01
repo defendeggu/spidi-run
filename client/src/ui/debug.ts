@@ -1,4 +1,4 @@
-import { DEFAULT_TUNING, TUNING_SLIDERS, type Tuning } from '@spidi/shared';
+import { bossPhase, DEFAULT_ENEMY_TUNING, DEFAULT_TUNING, ENEMY_SLIDERS, TUNING_SLIDERS, type EnemyTuning, type Tuning } from '@spidi/shared';
 import type { Game } from '../game';
 import { html, setHtml } from './html';
 
@@ -27,10 +27,13 @@ export class DebugOverlay {
 
   private renderPanel() {
     const t = this.game.sim.tuning;
+    const e = this.game.sim.enemyTuning;
     setHtml(this.root, html`
       <div class="debug-head">Debug <small>F1: Freiflug-Kamera</small></div>
       <pre class="debug-stats" data-d="stats"></pre>
       <label class="debug-check"><input type="checkbox" data-d="shapes" ${this.showShapes ? html`checked` : ''} /> Kollisionsformen</label>
+      <label class="debug-check"><input type="checkbox" data-d="god" ${this.game.sim.invincible ? html`checked` : ''} /> Unverwundbar</label>
+      <div><button data-d="heal">Herzen voll</button><button data-d="cp">Zum Checkpoint</button><button data-d="star">Zum nächsten Stern</button></div>
       <details>
         <summary>Tuning</summary>
         ${TUNING_SLIDERS.map((s) => html`
@@ -39,9 +42,36 @@ export class DebugOverlay {
             <b data-v="${s.key}">${t[s.key]}</b></label>`)}
         <button data-d="reset">Standardwerte</button>
         <button data-d="copy">Als JSON kopieren</button>
+      </details>
+      <details>
+        <summary>Gegner</summary>
+        ${ENEMY_SLIDERS.map((s) => html`
+          <label class="debug-slider"><span>${s.label}</span>
+            <input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${e[s.key] as number}" data-e="${s.key}" />
+            <b data-ev="${s.key}">${e[s.key] as number}</b></label>`)}
       </details>`);
     this.stats = this.root.querySelector<HTMLElement>('[data-d="stats"]')!;
-    this.root.querySelectorAll<HTMLInputElement>('input[type=range]').forEach((el) => {
+    this.root.querySelectorAll<HTMLInputElement>('input[data-e]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const key = el.dataset.e as keyof EnemyTuning;
+        (this.game.sim.enemyTuning[key] as number) = Number(el.value);
+        this.root.querySelector(`[data-ev="${key}"]`)!.textContent = el.value;
+      });
+    });
+    const on = (d: string, fn: () => void) => this.root.querySelector(`[data-d="${d}"]`)!.addEventListener('click', fn);
+    this.root.querySelector<HTMLInputElement>('[data-d="god"]')!.addEventListener('change', (ev) => (this.game.sim.invincible = (ev.target as HTMLInputElement).checked));
+    on('heal', () => (this.game.sim.players[0].health = this.game.sim.tuning.maxHealth));
+    on('cp', () => {
+      const sim = this.game.sim;
+      const cp = sim.checkpoints[sim.run.checkpoint] ?? sim.checkpoints[0];
+      if (cp) sim.teleport({ x: cp.pos.x, y: cp.pos.y + 0.05, z: cp.pos.z });
+    });
+    on('star', () => {
+      const sim = this.game.sim;
+      const s = sim.pickups.find((p) => p.kind === 'star' && !p.taken && !p.hidden);
+      if (s) sim.teleport({ x: s.pos.x, y: s.pos.y + 1, z: s.pos.z + 2 });
+    });
+    this.root.querySelectorAll<HTMLInputElement>('input[data-k]').forEach((el) => {
       el.addEventListener('input', () => {
         const key = el.dataset.k as keyof Tuning;
         this.game.sim.tuning[key] = Number(el.value);
@@ -54,6 +84,7 @@ export class DebugOverlay {
     });
     this.root.querySelector('[data-d="reset"]')!.addEventListener('click', () => {
       Object.assign(this.game.sim.tuning, DEFAULT_TUNING);
+      Object.assign(this.game.sim.enemyTuning, structuredClone(DEFAULT_ENEMY_TUNING));
       this.renderPanel();
     });
     this.root.querySelector('[data-d="copy"]')!.addEventListener('click', () => {
@@ -75,7 +106,8 @@ export class DebugOverlay {
     this.fps = Math.round(this.frames / this.elapsed);
     this.frames = 0;
     this.elapsed = 0;
-    const p = this.game.sim.players[0];
+    const sim = this.game.sim;
+    const p = sim.players[0];
     const f = (v: number) => v.toFixed(2).padStart(6);
     this.stats.textContent = [
       `FPS     ${this.fps}`,
@@ -86,6 +118,12 @@ export class DebugOverlay {
       `Pos  ${f(p.pos.x)} ${f(p.pos.y)} ${f(p.pos.z)}`,
       `Vel  ${f(p.vel.x)} ${f(p.vel.y)} ${f(p.vel.z)}`,
       `Tempo ${Math.hypot(p.vel.x, p.vel.z).toFixed(1)} m/s`,
+      `Herzen ${p.health / 2} / ${sim.tuning.maxHealth / 2}  Unverw. ${p.invuln}`,
+      `Kampf  Schlag ${p.attackTicks} Wirbel ${p.spinTicks} Laden ${p.charge}${p.shield ? ' Schild' : ''}`,
+      `Münzen ${sim.run.coins}  Rot ${sim.run.redCoins}/8  Treffer ${sim.run.hits}`,
+      `Sterne ${sim.run.stars.join(', ') || '–'}`,
+      `Gegner ${sim.enemies.filter((e) => e.alive && e.mode !== 'dead').length}/${sim.enemies.length}  Schüsse ${sim.projectiles.filter((q) => q.alive).length}`,
+      ...(sim.boss ? [`Boss   ${sim.boss.mode} (${sim.boss.modeTicks}) LP ${sim.boss.hp} Phase ${bossPhase(sim.boss) + 1} Wellen ${sim.boss.waves.length}`] : []),
     ].join('\n');
   }
 

@@ -1,6 +1,6 @@
 {
   "name": "spidi-run",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "private": true,
   "description": "3D-Jump-'n'-Run im Browser – Schwesterprojekt von Spidi Race",
   "engines": {
@@ -16,10 +16,12 @@
     "build": "npm run build -w client && npm run build -w server",
     "start": "node server/dist/index.cjs",
     "test": "vitest run",
-    "typecheck": "tsc -p client --noEmit && tsc -p server --noEmit && tsc -p shared --noEmit"
+    "typecheck": "tsc -p client --noEmit && tsc -p server --noEmit && tsc -p shared --noEmit",
+    "assets": "node scripts/fetch-assets.mjs && node scripts/footprints.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.2.5",
+    "fflate": "^0.8.3",
     "typescript": "^5.9.3",
     "vitest": "^5.0.5"
   }

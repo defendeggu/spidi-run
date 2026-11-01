@@ -1,9 +1,11 @@
-import { allBoards, type LeaderboardEntry } from '@spidi/shared';
-import { formatTime } from '../game';
+import { allBoards, LEVELS, STAR_NAMES, WORLDS, type LeaderboardEntry, type LeaderboardSubmission } from '@spidi/shared';
+import { formatTime, type GameMode, type RunResult } from '../game';
 import { padKindAt } from '../input/input';
 import type { App } from './app';
 import { html } from './html';
+import { levelStars } from './hud';
 import type { GraphicsLevel } from './prefs';
+import { loadProgress, starCount } from './progress';
 
 const GRAPHICS: { id: GraphicsLevel; label: string }[] = [
   { id: 'auto', label: 'Auto' },
@@ -17,7 +19,7 @@ export function showMain(app: App) {
     <div class="menu main">
       <h1 class="logo">SPIDI<span>RUN</span></h1>
       <div class="tagline">Hüpfen, sammeln, entdecken</div>
-      <button class="big" data-a="adventure" autofocus>Abenteuer</button>
+      <button class="big" data-a="adventure" autofocus>Abenteuer <small class="stars-total">★ ${starCount(loadProgress())}</small></button>
       <button class="big" data-a="timetrial">Zeitjagd</button>
       <button class="big" data-a="board">Rangliste</button>
       <button class="big secondary" data-a="controls">Steuerung</button>
@@ -30,8 +32,8 @@ export function showMain(app: App) {
     </div>
     <div class="version">v${__APP_VERSION__}</div>`);
   app.bind({
-    adventure: () => app.startLevel(),
-    timetrial: () => app.showTimeTrial(),
+    adventure: () => app.showWorld('adventure'),
+    timetrial: () => app.showWorld('timetrial'),
     board: () => app.showLeaderboard(),
     controls: () => app.showControls(),
     credits: () => app.showCredits(),
@@ -46,16 +48,91 @@ export function showMain(app: App) {
   });
 }
 
-export function showTimeTrial(app: App) {
-  app.setScreen('timetrial', html`
-    <div class="menu panel overlay">
-      <h2>Zeitjagd</h2>
-      <p class="hint">Die Zeitjagd mit Rangliste startet mit den Levels von Welt 1 „Klötzchen-Wiese“.
-      Bis dahin läuft im Testgelände die Stoppuhr mit.</p>
-      <button class="big" data-a="test">Testgelände</button>
+/** Level choice of world 1 (the hub with portals follows in M4). */
+export function showWorld(app: App, mode: GameMode) {
+  const world = WORLDS[0];
+  const prog = loadProgress();
+  app.setScreen('world', html`
+    <div class="menu panel wide">
+      <h2>${mode === 'timetrial' ? 'Zeitjagd' : 'Abenteuer'} · Welt 1 „${world.name}“</h2>
+      <p class="hint">${mode === 'timetrial'
+        ? 'Auf Zeit bis zum Ziel – die Zeit kommt in die Rangliste.'
+        : 'Jedes Level hat 4 Sterne: Ziel, 100 Münzen, 8 rote Münzen und einen geheimen Stern.'}</p>
+      <div class="levels">
+        ${world.levels.map((l, i) => {
+          const got = prog.stars[l.id] ?? [];
+          const best = prog.best[l.id];
+          return html`<button class="big level-pick" data-a="play" data-id="${l.id}" ${i === 0 ? html`autofocus` : ''}>
+            <span class="lv-num">${l.kind === 'boss' ? '♛' : i + 1}</span>
+            <span class="lv-name">${l.name}</span>
+            <span class="lv-stars">${levelStars(l).map((s) => html`<i class="${got.includes(s) ? 'got' : ''}" title="${STAR_NAMES[s]}">★</i>`)}</span>
+            <span class="lv-best">${best ? formatTime(best / 1000) : '–'}</span>
+          </button>`;
+        })}
+      </div>
+      ${app.debug ? html`<button class="big secondary" data-a="test">Testgelände</button>` : ''}
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);
-  app.bind({ test: () => app.startLevel(), back: () => app.showMain() });
+  app.bind({
+    play: (el) => app.startLevel(LEVELS[el.dataset.id!], mode),
+    test: () => app.startLevel(LEVELS.test, mode),
+    back: () => app.showMain(),
+  });
+}
+
+/** After the goal: time, medal, collectibles, and in the time trial the leaderboard entry. */
+export function showResults(app: App, r: RunResult, before: readonly string[]) {
+  const lv = r.level;
+  const world = WORLDS.find((w) => w.levels.includes(lv));
+  const next = world?.levels[world.levels.indexOf(lv) + 1];
+  const medal = lv.par ? (r.timeMs <= lv.par.gold ? 'gold' : r.timeMs <= lv.par.silver ? 'silver' : 'bronze') : null;
+  const ranked = r.mode === 'timetrial' && lv.kind !== 'test';
+  app.setScreen('results', html`
+    <div class="menu panel overlay results-panel">
+      <h2>Geschafft!</h2>
+      <div class="result-level">${lv.name}</div>
+      <div class="result-time ${medal ?? ''}">${formatTime(r.timeMs / 1000)}${medal ? html` <small>${medal === 'gold' ? 'Gold' : medal === 'silver' ? 'Silber' : 'Bronze'}</small>` : ''}</div>
+      <table class="results">
+        <tr><td>Münzen</td><td>${r.coins}</td></tr>
+        ${lv.kind === 'level' ? html`<tr><td>Rote Münzen</td><td>${r.redCoins} / 8</td></tr>` : ''}
+        <tr><td>Treffer</td><td>${r.hits}</td></tr>
+        <tr><td>Sterne</td><td class="result-stars">${levelStars(lv).map((s) => html`<i class="${r.stars.includes(s) ? (before.includes(s) ? 'got' : 'got new') : before.includes(s) ? 'old' : ''}" title="${STAR_NAMES[s]}">★</i>`)}</td></tr>
+      </table>
+      ${ranked ? html`
+        <div class="submit-row">
+          <input type="text" maxlength="16" data-k="name" value="${app.prefs.name}" aria-label="Name" />
+          <button data-a="submit">In Rangliste eintragen</button>
+        </div>
+        <div class="lb-info" data-k="info"></div>` : ''}
+      ${next ? html`<button class="big" data-a="next" autofocus>Weiter: ${next.name}</button>` : ''}
+      <button class="big ${next ? 'secondary' : ''}" data-a="again" ${next ? '' : html`autofocus`}>Nochmal</button>
+      <button class="big secondary" data-a="world">Levelauswahl</button>
+    </div>`);
+  const info = app.ui.querySelector<HTMLElement>('[data-k="info"]');
+  app.bind({
+    next: () => next && app.startLevel(next, r.mode),
+    again: () => app.startLevel(lv, r.mode),
+    world: () => {
+      app.quitGame();
+      app.showWorld(r.mode);
+    },
+    submit: (el) => {
+      const name = app.ui.querySelector<HTMLInputElement>('[data-k="name"]')!.value.trim().slice(0, 16);
+      if (!name || !info) return;
+      app.prefs.name = name;
+      app.savePrefs();
+      (el as HTMLButtonElement).disabled = true;
+      const kind = lv.kind === 'boss' ? 'boss' : 'level';
+      const entry = (board: string, timeMs: number): LeaderboardSubmission => ({ board, name, timeMs, coins: r.coins, hits: r.hits, mode: 'solo' });
+      // the main board, plus "any star" for levels (the time to the first star)
+      const entries = [entry(`${kind}:${lv.id}`, r.timeMs)];
+      if (kind === 'level' && r.firstStarMs > 0) entries.push(entry(`level:${lv.id}:any`, r.firstStarMs));
+      fetch('/api/leaderboard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ entries }) })
+        .then((res) => (res.ok ? (res.json() as Promise<{ ranks: number[] }>) : Promise.reject(new Error(String(res.status)))))
+        .then(({ ranks }) => (info.textContent = ranks[0] > 0 ? `Eingetragen – Platz ${ranks[0]}!` : 'Nicht eingetragen (Zeit unplausibel).'))
+        .catch(() => (info.textContent = 'Server nicht erreichbar.'));
+    },
+  });
 }
 
 export function showControls(app: App, back: () => void = () => app.showMain()) {
@@ -74,8 +151,8 @@ export function showControls(app: App, back: () => void = () => app.showMain()) 
         <tr><td>Doppel- / Dreifachsprung</td><td colspan="3">direkt nach der Landung wieder springen (der dritte braucht Anlauf)</td></tr>
         <tr><td>Stampfen (in der Luft)</td><td>${k('Q')} / ${k('C')}</td><td>L2 / R2</td><td>LT / RT</td></tr>
         <tr><td>Rolle · in der Luft Hechtsprung</td><td>${k('Shift')}</td><td>○</td><td>B</td></tr>
-        <tr><td>Angriff <small>(ab Welt 1)</small></td><td>${k('F')} / linke Maustaste</td><td>□</td><td>X</td></tr>
-        <tr><td>Gegenstand <small>(ab Welt 1)</small></td><td>${k('E')}</td><td>△</td><td>Y</td></tr>
+        <tr><td>Schlag · halten und loslassen = Wirbel</td><td>${k('F')} / linke Maustaste</td><td>□</td><td>X</td></tr>
+        <tr><td>Schild (halten) <small>– wirft Schüsse zurück</small></td><td>${k('E')}</td><td>△</td><td>Y</td></tr>
         <tr><td>Zielerfassung <small>(ab Welt 3)</small></td><td>${k('Tab')} / rechte Maustaste</td><td>L1</td><td>LB</td></tr>
         <tr><td>Kamera hinter Spidi</td><td>${k('R')}</td><td>R1</td><td>RB</td></tr>
         <tr><td>Pause</td><td>${k('Esc')} / ${k('P')}</td><td>Start</td><td>Start</td></tr>
@@ -117,7 +194,7 @@ export function showCredits(app: App) {
       </p>
       <ul class="credits">
         <li>Physik: ${link('https://rapier.rs', 'Rapier')} (Apache 2.0) · 3D: ${link('https://threejs.org', 'Three.js')} (MIT)</li>
-        <li>Grafik im Testgelände: prozedural im Stil des Kenney Prototype Kit. Ab Welt 1 Modelle von <b>Kenney</b> (${link('https://kenney.nl', 'kenney.nl')}, CC0).</li>
+        <li>Bäume, Felsen, Pilze: <b>Kenney Nature Kit</b> (${link('https://kenney.nl', 'kenney.nl')}, CC0). Bausteine, Spidi und Gegner: prozedural im Kenney-Stil.</li>
       </ul>
       <p class="hint">Sounds werden live im Browser synthetisiert. Inspiriert von <i>Super Mario 64</i> und <i>Zelda</i> – ein unabhängiges Fan-Projekt ohne Verbindung zu Nintendo.</p>
       <div class="row"><button data-a="back">Zurück</button></div>
@@ -132,8 +209,7 @@ export function showLeaderboard(app: App) {
       <div class="menu panel wide">
         <h2>Rangliste</h2>
         ${boards.length === 0
-          ? html`<p class="hint">Noch keine Wertungen: Die Rangliste startet mit den Levels von Welt 1 „Klötzchen-Wiese“.
-              Gewertet werden dann die schnellste Zeit pro Level, „irgendein Stern“, der Hilfemodus, Bosse und ganze Welten.</p>`
+          ? html`<p class="hint">Noch keine Wertungen.</p>`
           : html`
             <div class="toggle">${boards.map((b) => html`<button class="${b.id === board ? 'sel' : ''}" data-a="pick" data-id="${b.id}">${b.title}</button>`)}</div>
             ${error ? html`<div class="error">${error}</div>` : ''}

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { LeaderboardSubmission } from '@spidi/shared';
+import { RANKED, type LeaderboardSubmission } from '@spidi/shared';
 import { Leaderboard } from './leaderboard';
 
 const dirs: string[] = [];
@@ -62,8 +62,10 @@ describe('leaderboard', () => {
     expect(lb.all()[0].name).toBe('bNet/b');
   });
 
-  it('without ranked levels (milestone M1) nothing is recorded', () => {
+  it('the real catalogue (world 1) records level times and rejects impossible ones', () => {
     const lb = new Leaderboard(tmpFile());
-    expect(lb.add([sub('Anna', 70_000)])).toEqual([0]);
+    const min = RANKED.levels.find((l) => l.id === 'w1-l1')!.minTimeMs;
+    expect(lb.add([sub('Anna', 70_000), sub('Flitz', min - 1)])).toEqual([1, 0]);
+    expect(lb.add([{ ...sub('Boss', 90_000), board: 'boss:w1-boss' }])).toEqual([1]);
   });
 });
