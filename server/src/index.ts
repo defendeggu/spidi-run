@@ -4,15 +4,16 @@ import { DEFAULT_PORT } from '@spidi/shared';
 import { createApp } from './app';
 
 const PORT = Number(process.env.PORT) || DEFAULT_PORT;
-const { server, leaderboard } = createApp({
+const { server, leaderboard, profiles } = createApp({
   staticDir: resolve(process.env.STATIC_DIR ?? join(process.cwd(), 'client/dist')),
   dataDir: resolve(process.env.DATA_DIR ?? join(process.cwd(), 'data')),
 });
 
-// pending leaderboard changes must not get lost when the container stops
+// pending changes must not get lost when the container stops
 for (const sig of ['SIGTERM', 'SIGINT'] as const) {
   process.on(sig, () => {
     leaderboard.flushSync();
+    profiles.flushSync();
     process.exit(0);
   });
 }

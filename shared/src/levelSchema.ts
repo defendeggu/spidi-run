@@ -8,9 +8,9 @@ import type { BlockKind, BlockLook, DecorModel } from './blocks';
  */
 export type V3 = [number, number, number];
 
-export type WorldId = 'test' | 'wiese';
+export type WorldId = 'test' | 'hub' | 'wiese';
 /** sky, light and fog of the client (client/src/render/themes.ts) */
-export type ThemeId = 'grey' | 'meadow' | 'meadow-evening' | 'meadow-sky' | 'alp' | 'tobel';
+export type ThemeId = 'grey' | 'meadow' | 'meadow-evening' | 'meadow-sky' | 'alp' | 'tobel' | 'burg';
 
 /** A free box with any rotation (test level, special shapes). */
 export interface GreyBox {
@@ -77,6 +77,8 @@ export type EntityDef =
   | { type: 'crate'; at: V3; coins?: number }
   | MovingPlatformDef
   | { type: 'sign'; at: V3; text: string; yaw?: number }
+  /** gate to a level (null = a world still to come); `at` = foot of the opening, yaw = way out of it */
+  | { type: 'portal'; to: string | null; at: V3; yaw: number }
   | { type: 'decor'; model: DecorModel; at: V3; yaw?: number; scale?: number }
   /** patrols back and forth along `path` (wackler, stachler) or waits at `at` (hüpfer, schütze) */
   | { type: 'enemy'; kind: EnemyKind; at: V3; path?: V3[] }
@@ -108,8 +110,8 @@ export interface LevelDef {
   id: string;
   name: string;
   world: WorldId;
-  /** level: needs 100 coins, 8 red coins and the stars goal, red, secret · boss: a boss and its star */
-  kind: 'test' | 'level' | 'boss';
+  /** level: needs 100 coins, 8 red coins and the stars goal, red, secret · boss: a boss and its star · hub: portals, no danger */
+  kind: 'test' | 'hub' | 'level' | 'boss';
   theme: ThemeId;
   spawn: V3;
   spawnYaw: number;

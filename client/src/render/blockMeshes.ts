@@ -180,6 +180,16 @@ function stumpColumn(out: Builder, r: Bounds, seed: number) {
   out.add('rings', surfaceMaterial('rings'), cap.toNonIndexed().translate(cx, r.y1, cz));
 }
 
+/** Round masonry: castle towers and the fountain. */
+function stoneTower(out: Builder, r: Bounds) {
+  const { h, cx, cz } = size(r), radius = Math.min(r.x1 - r.x0, r.z1 - r.z0) / 2, metres = surface('masonry').size;
+  const g = new THREE.CylinderGeometry(radius, radius, h, Math.max(20, Math.round(radius * 16)), 1, true);
+  const uv = g.getAttribute('uv'), round = Math.max(1, Math.round((radius * 2 * Math.PI) / metres));
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * round, (uv.getY(i) * h) / metres);
+  out.add('masonry', surfaceMaterial('masonry'), g.toNonIndexed().translate(cx, r.y0 + h / 2, cz));
+  out.surface('masonry', new THREE.CircleGeometry(radius, 40).rotateX(-Math.PI / 2), new THREE.Vector3(cx, r.y1, cz));
+}
+
 function cloudPuffs(b: Bounds, seed: number) {
   const rnd = randomizer(seed);
   const { w, h, d, cx, cz } = size(b);
@@ -263,7 +273,8 @@ export function blockMeshes(level: LevelDef): THREE.Mesh[] {
       out.surface(def.look === 'grass' ? 'grass' : 'masonry', slope, zero);
       out.surface(def.look === 'grass' ? 'soil' : 'masonry', rest, zero);
     } else if (def.shape === 'cylinder') {
-      if (w > HILL) roundHill(out, r, floating);
+      if (def.look === 'stone') stoneTower(out, r);
+      else if (w > HILL) roundHill(out, r, floating);
       else stumpColumn(out, r, i);
     }
     else if (def.look === 'cloud') {

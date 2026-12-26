@@ -4,7 +4,8 @@ import { coinPositions, CRATE_COINS, entitiesOf, type LevelDef, type MovingPlatf
 import { levelShapes } from '../levels/geometry';
 import { platformPosition } from '../levels/platformPath';
 import { RouteMap } from '../levels/route';
-import { DEG, type Vec3 } from '../math';
+import { PORTAL_HEIGHT, PORTAL_WIDTH } from '../levels/portal';
+import { DEG, quatFromEulerDeg, type Vec3 } from '../math';
 import { PhysicsWorld, type Character } from '../physics/world';
 import { BTN, NO_INPUT, type PlayerInput } from '../player/input';
 import {
@@ -50,6 +51,20 @@ export interface CheckpointState {
   yaw: number;
 }
 
+export interface PortalState {
+  /** level behind it, null = still to come */
+  to: string | null;
+  /** foot of the opening */
+  pos: Vec3;
+  /** way out of it */
+  yaw: number;
+  open: boolean;
+  /** the goal behind it has been reached before */
+  done: boolean;
+  /** collider that closes it */
+  barrier: number;
+}
+
 export interface Projectile {
   pos: Vec3;
   vel: Vec3;
@@ -74,6 +89,8 @@ export interface RunState {
   finishTick: number;
   /** tick of the first star (board `level:<id>:any`) */
   firstStarTick: number;
+  /** level whose portal somebody went through (Burghof) */
+  portal: string | null;
 }
 
 /** Things that happened in the world during a tick (sounds, particles, HUD messages). */
@@ -95,6 +112,7 @@ export const GEV = {
   bossDown: 16384,
   heal: 32768,
   coinStar: 65536,
+  portal: 131072,
 } as const;
 
 /** red coins of a level */
@@ -107,6 +125,8 @@ const COIN_RADIUS = 0.45;
 const SPRING_RADIUS = 0.65;
 const CHECKPOINT_RADIUS = 1.1;
 const PROJECTILE_RADIUS = 0.22;
+/** half the depth of a portal in which it takes a player along */
+const PORTAL_DEPTH = 0.45;
 
 const v = (a: V3): Vec3 => ({ x: a[0], y: a[1], z: a[2] });
 
@@ -125,10 +145,11 @@ export class Sim {
   readonly crates: CrateState[] = [];
   readonly springs: SpringState[] = [];
   readonly checkpoints: CheckpointState[] = [];
+  readonly portals: PortalState[] = [];
   readonly enemies: EnemyState[] = [];
   readonly projectiles: Projectile[] = [];
   readonly boss: BossState | null = null;
-  readonly run: RunState = { coins: 0, redCoins: 0, stars: [], hits: 0, checkpoint: -1, finished: false, finishTick: 0, firstStarTick: 0 };
+  readonly run: RunState = { coins: 0, redCoins: 0, stars: [], hits: 0, checkpoint: -1, finished: false, finishTick: 0, firstStarTick: 0, portal: null };
   /** GEV bit field of the last tick */
   events = 0;
   /** debug overlay: no damage */
@@ -157,6 +178,13 @@ export class Sim {
       const id = this.physics.addBox({ x: c.at[0], y: c.at[1] + 0.5, z: c.at[2] }, { x: 0.5, y: 0.5, z: 0.5 }, { x: 0, y: 0, z: 0, w: 1 });
       this.crates.push({ id, pos: v(c.at), coins: c.coins ?? CRATE_COINS, broken: false });
     }
+    for (const q of entitiesOf(level, 'portal')) {
+      const half = { x: PORTAL_WIDTH / 2, y: PORTAL_HEIGHT / 2, z: 0.15 };
+      const barrier = this.physics.addBox({ x: q.at[0], y: q.at[1] + half.y, z: q.at[2] }, half, quatFromEulerDeg(0, q.yaw / DEG, 0));
+      this.portals.push({ to: q.to, pos: v(q.at), yaw: q.yaw, open: false, done: false, barrier });
+    }
+    // nothing can happen to anybody in the Burghof
+    this.invincible = level.kind === 'hub';
     this.platformDefs = entitiesOf(level, 'platform');
     for (const def of this.platformDefs) {
       const pos = platformPosition(def, 0);
@@ -182,6 +210,14 @@ export class Sim {
       this.characters.push(this.physics.addCharacter(spawn, { radius: PLAYER_RADIUS, halfHeight: PLAYER_HALF_HEIGHT }));
     }
     this.physics.sync();
+  }
+
+  /** Opens the portals of the Burghof; `done` = the arrow no longer leads there. */
+  setPortals(state: (to: string) => { open: boolean; done: boolean }) {
+    for (const q of this.portals) {
+      Object.assign(q, q.to ? state(q.to) : { open: false, done: false });
+      this.physics.setEnabled(q.barrier, !q.open);
+    }
   }
 
   /** Simulation time in seconds. */
@@ -306,6 +342,14 @@ export class Sim {
       for (const q of this.players) q.health = maxHealth(q, t);
       this.events |= GEV.checkpoint;
     });
+    for (const q of this.portals) {
+      if (!q.open || this.run.portal) continue;
+      const dx = p.pos.x - q.pos.x, dz = p.pos.z - q.pos.z, dy = p.pos.y - q.pos.y;
+      const along = -Math.sin(q.yaw) * dx - Math.cos(q.yaw) * dz, side = Math.cos(q.yaw) * dx - Math.sin(q.yaw) * dz;
+      if (Math.abs(along) > PORTAL_DEPTH || Math.abs(side) > PORTAL_WIDTH / 2 || dy < -0.3 || dy > PORTAL_HEIGHT) continue;
+      this.run.portal = q.to;
+      this.events |= GEV.portal;
+    }
     for (const s of this.springs) {
       const dy = p.pos.y - s.pos.y;
       if (p.vel.y > 0.5 || dy < -0.1 || dy > 0.35 || Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z) > SPRING_RADIUS) continue;
@@ -562,6 +606,7 @@ export class Sim {
   /** Where to go next (glowing arrow of the assist mode): the next stage of the way to the goal star or the boss. */
   guide(i: number): Vec3 | null {
     if (this.run.finished) return null;
+    if (this.portals.length) return this.portals.find((q) => q.open && !q.done)?.pos ?? null;
     const goal = this.pickups.find((s) => s.star === 'goal' || s.star === 'boss');
     if (!goal || goal.taken) return null;
     const p = this.players[i];

@@ -85,6 +85,10 @@ class Audio {
     this.tone(900, 1700, 0.06, 'sine', 0.3);
     this.noise(0.05, 3000, 0.2, 'highpass');
   }
+  portal() {
+    [262, 330, 392, 523, 659, 784].forEach((f, i) => this.tone(f, f * 1.5, 0.3, 'sine', 0.16, i * 0.07));
+    this.noise(0.6, 900, 0.18, 'bandpass');
+  }
   respawn() {
     this.tone(880, 220, 0.4, 'triangle', 0.2);
   }

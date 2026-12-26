@@ -36,6 +36,8 @@ export const BLOCKS = {
   'stone-ramp': { shape: 'ramp', size: [1, 1, 1], look: 'stone' },
   /** tree stump column: diameter = min(w, d) */
   stump: { shape: 'cylinder', size: [2, 1, 2], look: 'bark' },
+  /** round masonry: castle towers, the basin of the fountain */
+  tower: { shape: 'cylinder', size: [4, 6, 4], look: 'stone' },
 } satisfies Record<string, BlockDef>;
 
 export type BlockKind = keyof typeof BLOCKS;

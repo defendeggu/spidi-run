@@ -164,6 +164,8 @@ export function reachLevel(level: LevelDef, t: Tuning = DEFAULT_TUNING): ReachRe
   for (const c of entitiesOf(level, 'checkpoint')) check('Checkpoint', c.at);
   for (const b of entitiesOf(level, 'boss')) check('Boss-Arena', b.at);
 
+  for (const q of entitiesOf(level, 'portal')) check('Portal', q.at);
+
   const goal = entitiesOf(level, 'star').find((s) => s.id === 'goal' || s.id === 'boss');
   const tGoal = goal ? reachItem(goal.at) : Infinity;
   return { unreachable, minTimeMs: tGoal === Infinity ? 0 : Math.floor(tGoal * 1000 * TIME_SHARE) };

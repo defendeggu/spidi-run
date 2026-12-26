@@ -31,6 +31,8 @@ export class Hud {
     private before: readonly StarId[],
     /** which player it belongs to */
     private player = 0,
+    /** Burghof: all collected stars instead of those of the level, no clock */
+    private total?: number,
   ) {
     this.starIds = levelStars(level);
     this.root.className = 'hud run-hud';
@@ -41,7 +43,7 @@ export class Hud {
         <div class="hud-coins"><i class="coin"></i><span data-h="coins">0</span>
           ${level.kind === 'level' ? html`<i class="coin red"></i><span data-h="reds">0 / ${RED_COINS}</span>` : ''}</div>
       </div>
-      <div class="hud-tr"><div class="hud-stars" data-h="stars"></div><div class="hud-time" data-h="time">0:00.0</div></div>
+      <div class="hud-tr"><div class="hud-stars" data-h="stars"></div><div class="hud-time" data-h="time" ${total === undefined ? '' : html`hidden`}>0:00.0</div></div>
       <div class="hud-msg" data-h="msg"></div>
       <div class="hud-hint" data-h="hint">${hint}</div>`);
     const q = (k: string) => this.root.querySelector<HTMLElement>(`[data-h="${k}"]`);
@@ -66,7 +68,8 @@ export class Hud {
       setHtml(this.hearts, html`${hearts.map((h) => html`<i class="heart ${h}"></i>`)}`);
       this.coins.textContent = String(sim.run.coins);
       if (this.reds) this.reds.textContent = `${sim.run.redCoins} / ${RED_COINS}`;
-      setHtml(this.stars, html`${this.starIds.map((s) => {
+      if (this.total !== undefined) setHtml(this.stars, html`<i class="star got">★</i> <span class="hud-total">${this.total}</span>`);
+      else setHtml(this.stars, html`${this.starIds.map((s) => {
         const cls = sim.run.stars.includes(s) ? 'got' : this.before.includes(s) ? 'old' : '';
         return html`<i class="star ${cls}" title="${STAR_NAMES[s]}">★</i>`;
       })}`);

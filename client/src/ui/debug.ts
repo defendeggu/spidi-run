@@ -139,6 +139,7 @@ export class DebugOverlay {
       `Münzen ${sim.run.coins}  Rot ${sim.run.redCoins}/8  Treffer ${sim.run.hits}`,
       `Sterne ${sim.run.stars.join(', ') || '–'}`,
       `Gegner ${sim.enemies.filter((e) => e.alive && e.mode !== 'dead').length}/${sim.enemies.length}  Schüsse ${sim.projectiles.filter((q) => q.alive).length}`,
+      ...(sim.portals.length ? [`Portale ${sim.portals.filter((q) => q.open).length}/${sim.portals.length} offen  gewählt ${sim.run.portal ?? '–'}`] : []),
       ...(sim.boss ? [`Boss   ${sim.boss.mode} (${sim.boss.modeTicks}) LP ${sim.boss.hp} Phase ${bossPhase(sim.boss) + 1} Wellen ${sim.boss.waves.length}`] : []),
     ].join('\n');
   }

@@ -1,4 +1,4 @@
-import { DT, enemyTuningDefaults, EV, GEV, Sim, STAR_NAMES, tuningDefaults, type LevelDef, type StarId } from '@spidi/shared';
+import { countStars, DT, enemyTuningDefaults, EV, GEV, isOpen, maxHealth, Sim, STAR_NAMES, tuningDefaults, type LevelDef, type Profile, type StarId } from '@spidi/shared';
 import { audio } from './audio/audio';
 import { bubbleButton, SOLO_SLOT, slotsFor, type Device } from './input/devices';
 import { input, KEYS, padKindAt, type Controls } from './input/input';
@@ -6,6 +6,7 @@ import { PlayerView } from './playerView';
 import { renderer, renderViewports } from './renderer';
 import { LevelView } from './render/levelView';
 import { EntityView } from './render/entities';
+import { HubView } from './render/hub';
 import { DebugOverlay } from './ui/debug';
 
 export type GameMode = 'adventure' | 'timetrial';
@@ -17,6 +18,8 @@ export interface GameOptions {
   mode: GameMode;
   /** stars of this level collected in earlier runs */
   before: readonly StarId[];
+  /** all collected stars: they open the portals of the Burghof */
+  stars: Profile['stars'];
   /** one player, or two in split screen */
   players: PlayerSetup[];
 }
@@ -25,6 +28,7 @@ export interface PlayerSetup {
   /** id of the chosen figure */
   figure: string;
   assist: boolean;
+  color?: string;
   /** split screen: what this player plays with */
   device?: Device;
 }
@@ -47,6 +51,8 @@ export interface RunResult {
 
 /** after the goal Spidi cheers this long before the result screen comes (s) */
 const CHEER_TIME = 2.2;
+/** the light of a portal closes around Spidi for this long (s) */
+const PORTAL_TIME = 0.55;
 
 /**
  * A running level: the simulation at a fixed 60 Hz, rendering in between with interpolation,
@@ -60,6 +66,9 @@ export class Game {
   private raf = 0;
   private last = 0;
   private entities: EntityView;
+  private hub: HubView | null = null;
+  /** seconds since somebody went through a portal, −1 = nobody */
+  private leaving = -1;
   private shake = 0;
   private cheer = -1;
   private debug: DebugOverlay | null = null;
@@ -70,15 +79,22 @@ export class Game {
   paused = false;
   onPause: () => void = () => {};
   onFinish: (r: RunResult) => void = () => {};
+  /** somebody went through a portal of the Burghof */
+  onPortal: (levelId: string) => void = () => {};
 
   constructor(
-    hudLayer: HTMLElement,
+    private hudLayer: HTMLElement,
     readonly opts: GameOptions,
   ) {
     this.sim = this.newSim();
     this.view = new LevelView(opts.level);
     this.entities = new EntityView(this.sim, opts.before);
     this.view.scene.add(this.entities.group);
+    if (opts.level.kind === 'hub') {
+      this.hub = new HubView(this.sim, opts.stars);
+      this.view.scene.add(this.hub.group);
+    }
+    const total = this.hub ? countStars(opts.stars) : undefined;
     const devices = opts.players.flatMap((p) => p.device ?? []);
     const split = opts.players.length > 1;
     input.setSlots(split ? slotsFor(devices) : [SOLO_SLOT]);
@@ -86,13 +102,16 @@ export class Game {
       const hint = i > 0 ? '' : `${opts.debug ? 'Debug: F1 Freiflug · ' : ''}Esc / Start: Pause`;
       const d = setup.device;
       const button = split && d ? bubbleButton(d, d === 'pad0' || d === 'pad1' ? padKindAt(Number(d.slice(3))) : null) : undefined;
-      return new PlayerView(this.view.scene, hudLayer, this.sim, i, opts.players.length, { level: opts.level, before: opts.before, figure: setup.figure, hint, bubbleButton: button });
+      return new PlayerView(this.view.scene, hudLayer, this.sim, i, opts.players.length, { level: opts.level, before: opts.before, figure: setup.figure, color: setup.color, total, hint, bubbleButton: button });
     });
     if (opts.debug) this.debug = new DebugOverlay(hudLayer, this);
   }
 
   private newSim(tuning = tuningDefaults(), enemyTuning = enemyTuningDefaults()) {
-    return new Sim(this.opts.level, this.opts.players.length, tuning, enemyTuning, this.opts.players.map((p) => p.assist));
+    const sim = new Sim(this.opts.level, this.opts.players.length, tuning, enemyTuning, this.opts.players.map((p) => p.assist));
+    const { stars, debug } = this.opts;
+    sim.setPortals((to) => ({ open: debug || isOpen(to, stars), done: !!stars[to]?.some((s) => s === 'goal' || s === 'boss') }));
+    return sim;
   }
 
   start() {
@@ -129,6 +148,8 @@ export class Game {
     this.entities = new EntityView(fresh, this.opts.before);
     this.view.scene.add(this.entities.group);
     this.cheer = -1;
+    this.leaving = -1;
+    this.hudLayer.classList.remove('leaving');
     for (const v of this.players) v.reset(fresh);
     this.acc = 0;
     this.debug?.simChanged();
@@ -162,7 +183,7 @@ export class Game {
     while (this.acc >= DT) {
       this.acc -= DT;
       // after the goal everybody stands still and cheers
-      const still = this.freeCam || sim.run.finished;
+      const still = this.freeCam || sim.run.finished || !!sim.run.portal;
       sim.step(this.players.map((v, i) => v.input(controls[i], first, arcade, still)));
       if (first) input.tickDone();
       first = false;
@@ -174,6 +195,7 @@ export class Game {
     this.players.forEach((v, i) => v.frame(dt, alpha, this.freeCam && i === 0 ? null : controls[i], this.cheer >= 0));
     if (this.freeCam) this.flyFree(dt, controls[0]);
     this.entities.update(dt);
+    this.hub?.update(dt);
     for (const v of this.players) v.hud.update(sim, formatTime(sim.runMs / 1000), performance.now());
     this.render(alpha);
     if (this.cheer >= 0 && (this.cheer += dt) > CHEER_TIME) {
@@ -181,6 +203,17 @@ export class Game {
       this.paused = true;
       this.onFinish(this.result());
     }
+    if (this.leaving >= 0 && (this.leaving += dt) > PORTAL_TIME) {
+      this.leaving = -1;
+      this.paused = true;
+      this.onPortal(this.sim.run.portal!);
+    }
+  }
+
+  /** Switches the assist mode of a player on or off (pause menu of the Burghof). */
+  setAssist(player: number, on: boolean) {
+    this.opts.players[player].assist = this.sim.players[player].assist = on;
+    this.sim.players[player].health = maxHealth(this.sim.players[player], this.sim.tuning);
   }
 
   result(): RunResult {
@@ -209,6 +242,11 @@ export class Game {
     if (ev & GEV.checkpoint) {
       audio.checkpoint();
       this.message('Checkpoint!');
+    }
+    if (ev & GEV.portal) {
+      audio.portal();
+      this.leaving = 0;
+      this.hudLayer.classList.add('leaving');
     }
     if (ev & GEV.crate) audio.crate();
     if (ev & GEV.enemyDown) audio.enemyDown();
@@ -272,6 +310,8 @@ export class Game {
     for (const v of this.players) v.dispose();
     input.setSlots([SOLO_SLOT]);
     this.entities.dispose();
+    this.hub?.dispose();
+    this.hudLayer.classList.remove('leaving');
     this.view.dispose();
     this.sim.dispose();
   }

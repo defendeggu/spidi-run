@@ -28,6 +28,10 @@ export interface PlayerViewOptions {
   before: readonly StarId[];
   /** id of the figure */
   figure: string;
+  /** colour of the profile */
+  color?: string;
+  /** Burghof: all collected stars */
+  total?: number;
   hint: string;
   /** button that calls the bubble to the partner (split screen) */
   bubbleButton?: string;
@@ -61,7 +65,7 @@ export class PlayerView {
     private opts: PlayerViewOptions,
   ) {
     const p = sim.players[index];
-    this.figure = figureById(opts.figure).make(index);
+    this.figure = figureById(opts.figure).make(index, opts.color);
     this.prev = snap(p);
     this.pos = { ...p.pos };
     this.yaw = p.yaw;
@@ -84,7 +88,7 @@ export class PlayerView {
       this.layer.style.height = `${100 / count}%`;
       hudLayer.appendChild(this.layer);
     } else this.layer = hudLayer;
-    this.hud = new Hud(this.layer, opts.level, opts.hint, opts.before, index);
+    this.hud = new Hud(this.layer, opts.level, opts.hint, opts.before, index, opts.total);
     this.hud.root.classList.toggle('compact', count > 1);
   }
 

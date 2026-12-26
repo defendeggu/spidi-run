@@ -1,4 +1,4 @@
-import { allBoards, LEVELS, STAR_NAMES, WORLDS, type LeaderboardEntry, type LeaderboardSubmission } from '@spidi/shared';
+import { allBoards, cleanName, countStars, isOpen, LEVELS, MAX_PROFILES, NAME_MAX, PROFILE_COLORS, starsNeeded, STAR_NAMES, WORLDS, type LeaderboardEntry, type LeaderboardSubmission, type Profile } from '@spidi/shared';
 import { formatTime, type GameMode, type RunResult } from '../game';
 import { bubbleButton, cycleDevice, DEVICE_NAMES, usableDevices } from '../input/devices';
 import { gamepads, padKindAt } from '../input/input';
@@ -7,7 +7,6 @@ import type { App } from './app';
 import { html, type SafeHtml } from './html';
 import { levelStars } from './hud';
 import { ASSIST_KEY, FIGURE_KEY, type GraphicsLevel } from './prefs';
-import { loadProgress, starCount } from './progress';
 
 const GRAPHICS: { id: GraphicsLevel; label: string }[] = [
   { id: 'auto', label: 'Auto' },
@@ -19,16 +18,18 @@ const GRAPHICS: { id: GraphicsLevel; label: string }[] = [
 const ASSIST_HINT = 'Hilfemodus: 6 Herzen, eine Blase rettet aus dem Abgrund, Gegner sind langsamer, ein Pfeil zeigt den Weg.';
 
 export function showMain(app: App) {
+  const who = app.profiles.active;
   app.coop = false;
   app.backdrop.show();
   app.setScreen('main', html`
     <div class="menu main">
       <h1 class="logo">SPIDI<span>RUN</span></h1>
       <div class="tagline">Hüpfen, sammeln, entdecken</div>
-      <button class="big" data-a="adventure" autofocus>Abenteuer <small class="stars-total">★ ${starCount(loadProgress())}</small></button>
+      <button class="big" data-a="adventure" autofocus>Abenteuer <small class="stars-total">★ ${countStars(app.profiles.progress.stars)}</small></button>
       <button class="big" data-a="coop">Zu zweit <small>geteilter Bildschirm</small></button>
       <button class="big" data-a="timetrial">Zeitjagd</button>
       <button class="big" data-a="board">Rangliste</button>
+      <button class="big secondary" data-a="profiles">Wer spielt? <small>${who ? html`${dot(who.color)}${who.name}` : 'Profil wählen'}</small></button>
       <button class="big secondary" data-a="figures">Figur <small>${figureById(app.prefs.figure).name}</small></button>
       <button class="big secondary" data-a="controls">Steuerung</button>
       <button class="big secondary" data-a="credits">Credits</button>
@@ -40,10 +41,11 @@ export function showMain(app: App) {
     </div>
     <div class="version">v${__APP_VERSION__}</div>`);
   app.bind({
-    adventure: () => app.showWorld('adventure'),
+    adventure: () => app.adventure(),
     coop: () => app.showCoop(),
     timetrial: () => app.showWorld('timetrial'),
     board: () => app.showLeaderboard(),
+    profiles: () => app.showProfiles(),
     figures: () => app.showFigures(),
     controls: () => app.showControls(),
     credits: () => app.showCredits(),
@@ -55,6 +57,104 @@ export function showMain(app: App) {
       // antialiasing can only be set when the renderer is created
       location.reload();
     },
+  });
+}
+
+const dot = (color: string) => html`<i class="dot" style="background:${color}"></i>`;
+
+/** "Who plays?": every player has a profile with their own stars, the same on every device at home. */
+export function showProfiles(app: App, then: () => void, back: () => void) {
+  const { profiles } = app;
+  const list = profiles.list();
+  const active = profiles.active;
+  const again = () => app.showProfiles(then, back);
+  app.setScreen('profiles', html`
+    <div class="menu panel wide profiles">
+      <h2>Wer spielt?</h2>
+      <p class="hint">Jedes Profil sammelt eigene Sterne und merkt sich Figur und Hilfemodus.${app.coop ? ' Zu zweit sammelt ihr zusammen in ein Profil.' : ''}</p>
+      ${profiles.online === false ? html`<div class="notice">Der Server ist nicht erreichbar. Alles wird auf diesem Gerät gespeichert und später abgeglichen.</div>` : ''}
+      ${list.length ? html`<div class="profile-list">
+        ${list.map((p) => html`<button class="big profile-pick ${p.id === active?.id ? 'sel' : ''}" style="border-left-color:${p.color}" data-a="pick" data-id="${p.id}" ${p.id === active?.id ? html`autofocus` : ''}>
+          <span class="name">${p.name}</span><span class="stars-total">★ ${countStars(p.stars)}</span><small>${figureById(p.figure).name}${p.assist ? ' · Hilfemodus' : ''}</small>
+        </button>`)}
+      </div>` : ''}
+      <div class="row start">
+        <button class="big" data-a="new" ${list.length >= MAX_PROFILES ? html`disabled` : ''} ${list.length ? '' : html`autofocus`}>Neues Profil</button>
+        ${active ? html`<button class="big secondary" data-a="edit">${active.name} ändern</button>` : html`<button class="big secondary" data-a="guest">Ohne Profil spielen</button>`}
+      </div>
+      <div class="row"><button data-a="back">Zurück</button></div>
+    </div>`);
+  app.bind({
+    pick: (el) => {
+      app.selectProfile(el.dataset.id!);
+      then();
+    },
+    new: () => showProfileForm(app, null, then, again),
+    edit: () => active && showProfileForm(app, active, again, again),
+    guest: then,
+    back,
+  });
+}
+
+/** Name and colour of a new or an existing profile. */
+function showProfileForm(app: App, profile: Profile | null, done: () => void, back: () => void) {
+  const { profiles } = app;
+  const list = profiles.list();
+  const taken = new Set(list.map((p) => p.name));
+  let n = 1;
+  while (taken.has(`Spieler ${n}`)) n++;
+  let color = profile?.color ?? PROFILE_COLORS.find((c) => !list.some((p) => p.color === c)) ?? PROFILE_COLORS[0];
+  const guest = profile ? 0 : countStars(profiles.guest.stars);
+  app.setScreen('profile', html`
+    <div class="menu panel wide profiles">
+      <h2>${profile ? 'Profil ändern' : 'Neues Profil'}</h2>
+      ${guest ? html`<p class="hint">Die ${guest} Sterne, die auf diesem Gerät schon gesammelt sind, kommen mit.</p>` : ''}
+      <label class="field">Name <input class="name" type="text" maxlength="${NAME_MAX}" data-k="name" value="${profile?.name ?? `Spieler ${n}`}" autocomplete="off" /></label>
+      <div class="field">Farbe <div class="toggle colors">${PROFILE_COLORS.map((c, i) => html`<button style="background:${c}" class="${c === color ? 'sel' : ''}" data-a="color" data-id="${c}" aria-label="Farbe ${i + 1}"></button>`)}</div></div>
+      <div class="lb-info" data-k="info"></div>
+      <button class="big" data-a="save" autofocus>${profile ? 'Speichern' : 'Los!'}</button>
+      <div class="row"><button data-a="back">Zurück</button>${profile ? html`<button class="danger" data-a="delete">Profil löschen</button>` : ''}</div>
+    </div>`);
+  const field = app.ui.querySelector<HTMLInputElement>('[data-k="name"]')!;
+  const save = () => {
+    const name = cleanName(field.value);
+    if (!name) {
+      app.ui.querySelector('[data-k="info"]')!.textContent = 'Bitte einen Namen eingeben.';
+      field.focus();
+      return;
+    }
+    if (profile) profiles.settings({ name, color });
+    else if (!profiles.create({ name, color, figure: app.prefs.figure, assist: app.prefs.assist })) return;
+    if (profiles.active) app.selectProfile(profiles.active.id);
+    done();
+  };
+  field.addEventListener('keydown', (e) => e.key === 'Enter' && save());
+  app.bind({
+    color: (el) => {
+      color = el.dataset.id!;
+      app.ui.querySelectorAll<HTMLElement>('[data-a="color"]').forEach((b) => b.classList.toggle('sel', b === el));
+    },
+    save,
+    delete: () => profile && confirmDelete(app, profile, back),
+    back,
+  });
+}
+
+function confirmDelete(app: App, p: Profile, back: () => void) {
+  app.setScreen('profile-delete', html`
+    <div class="menu panel overlay">
+      <h2>${p.name} löschen?</h2>
+      <p class="hint">Das Profil und seine ${countStars(p.stars)} Sterne verschwinden auf allen Geräten. Das lässt sich nicht rückgängig machen.</p>
+      <button class="big secondary" data-a="back" autofocus>Behalten</button>
+      <button class="big danger" data-a="yes">Löschen</button>
+    </div>`);
+  app.bind({
+    yes: () => {
+      app.profiles.remove(p.id);
+      app.applyProfile();
+      back();
+    },
+    back,
   });
 }
 
@@ -72,7 +172,6 @@ export function showFigures(app: App) {
     pick: (el) => {
       app.prefs.figure = el.dataset.id!;
       app.savePrefs();
-      app.backdrop.setFigure(app.prefs.figure);
       showFigures(app);
     },
     back: () => app.showMain(),
@@ -136,16 +235,21 @@ export function showCoop(app: App) {
       app.savePrefs();
       showCoop(app);
     },
-    adventure: () => app.showWorld('adventure'),
+    adventure: () => app.adventure(),
     timetrial: () => app.showWorld('timetrial'),
     back: () => app.showMain(),
   });
 }
 
-/** Level choice of world 1 (the hub with portals follows in M4). */
-export function showWorld(app: App, mode: GameMode) {
+/**
+ * Level list of world 1. The time trial has all levels open; in the adventure the list is the short cut
+ * from the pause menu of the Burghof and shows what is still locked.
+ */
+export function showWorld(app: App, mode: GameMode, back: () => void = () => (app.coop ? app.showCoop() : app.showMain())) {
   const world = WORLDS[0];
-  const prog = loadProgress();
+  const prog = app.profiles.progress;
+  const total = countStars(prog.stars);
+  const hub = mode === 'adventure';
   app.setScreen('world', html`
     <div class="menu panel wide">
       <h2>${app.coop ? 'Zu zweit · ' : ''}${mode === 'timetrial' ? 'Zeitjagd' : 'Abenteuer'} · Welt 1 „${world.name}“</h2>
@@ -156,16 +260,17 @@ export function showWorld(app: App, mode: GameMode) {
         ${world.levels.map((l, i) => {
           const got = prog.stars[l.id] ?? [];
           const best = prog.best[l.id];
-          return html`<button class="big level-pick" data-a="play" data-id="${l.id}" ${i === 0 ? html`autofocus` : ''}>
+          const locked = hub && !app.isOpen(l.id);
+          return html`<button class="big level-pick" data-a="play" data-id="${l.id}" ${i === 0 ? html`autofocus` : ''} ${locked ? html`disabled` : ''}>
             <span class="lv-num">${l.kind === 'boss' ? '♛' : i + 1}</span>
             <span class="lv-name">${l.name}</span>
             <span class="lv-stars">${levelStars(l).map((s) => html`<i class="${got.includes(s) ? 'got' : ''}" title="${STAR_NAMES[s]}">★</i>`)}</span>
-            <span class="lv-best">${best ? formatTime(best / 1000) : '–'}</span>
+            <span class="lv-best">${locked ? `noch ${starsNeeded(l.id) - total} ★` : best ? formatTime(best / 1000) : '–'}</span>
           </button>`;
         })}
       </div>
       ${app.debug ? html`<button class="big secondary" data-a="test">Testgelände</button>` : ''}
-      ${app.coop ? '' : html`<div class="opts"><div class="toggle"><button class="${app.prefs.assist ? 'sel' : ''}" data-a="assist">Hilfemodus: ${app.prefs.assist ? 'an' : 'aus'}</button></div><span class="hint">${ASSIST_HINT}</span></div>`}
+      ${app.coop || hub ? '' : html`<div class="opts"><div class="toggle"><button class="${app.prefs.assist ? 'sel' : ''}" data-a="assist">Hilfemodus: ${app.prefs.assist ? 'an' : 'aus'}</button></div><span class="hint">${ASSIST_HINT}</span></div>`}
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);
   app.bind({
@@ -176,15 +281,22 @@ export function showWorld(app: App, mode: GameMode) {
     },
     play: (el) => app.startLevel(LEVELS[el.dataset.id!], mode),
     test: () => app.startLevel(LEVELS.test, mode),
-    back: () => (app.coop ? app.showCoop() : app.showMain()),
+    back,
   });
 }
 
 /** After the goal: time, medal, collectibles, and in the time trial the leaderboard entry. */
-export function showResults(app: App, r: RunResult, before: readonly string[]) {
+export function showResults(app: App, r: RunResult, starsBefore: Profile['stars']) {
   const lv = r.level;
+  const before: readonly string[] = starsBefore[lv.id] ?? [];
+  const { stars } = app.profiles.progress;
+  const adventure = r.mode === 'adventure';
   const world = WORLDS.find((w) => w.levels.includes(lv));
-  const next = world?.levels[world.levels.indexOf(lv) + 1];
+  const following = world?.levels[world.levels.indexOf(lv) + 1];
+  // in the adventure the next level has to be open
+  const next = following && (!adventure || app.isOpen(following.id)) ? following : undefined;
+  const missing = following && !next ? starsNeeded(following.id) - countStars(stars) : 0;
+  const opened = adventure && !app.debug ? (world?.levels ?? []).filter((l) => !isOpen(l.id, starsBefore) && isOpen(l.id, stars)) : [];
   const medal = lv.par && !r.assist ? (r.timeMs <= lv.par.gold ? 'gold' : r.timeMs <= lv.par.silver ? 'silver' : 'bronze') : null;
   // the assist mode has a board per level, but none for bosses
   const noBoard = r.assist && lv.kind === 'boss';
@@ -207,15 +319,18 @@ export function showResults(app: App, r: RunResult, before: readonly string[]) {
           <button data-a="submit">In Rangliste eintragen</button>
         </div>
         <div class="lb-info" data-k="info"></div>` : r.mode === 'timetrial' && noBoard ? html`<p class="hint">Im Hilfemodus gibt es für Bosse keine Rangliste.</p>` : ''}
+      ${opened.length ? html`<div class="notice">Neues Portal offen: <b>${opened.map((l) => l.name).join(', ')}</b></div>` : ''}
+      ${missing > 0 ? html`<p class="hint">Noch ${missing} ${missing === 1 ? 'Stern' : 'Sterne'}, dann öffnet sich „${following!.name}“.</p>` : ''}
       ${next ? html`<button class="big" data-a="next" autofocus>Weiter: ${next.name}</button>` : ''}
       <button class="big ${next ? 'secondary' : ''}" data-a="again" ${next ? '' : html`autofocus`}>Nochmal</button>
-      <button class="big secondary" data-a="world">Levelauswahl</button>
+      <button class="big secondary" data-a="world">${adventure ? 'Zum Burghof' : 'Levelauswahl'}</button>
     </div>`);
   const info = app.ui.querySelector<HTMLElement>('[data-k="info"]');
   app.bind({
     next: () => next && app.startLevel(next, r.mode),
     again: () => app.startLevel(lv, r.mode),
     world: () => {
+      if (adventure) return app.enterHub(lv.id);
       app.quitGame();
       app.showWorld(r.mode);
     },

@@ -44,7 +44,7 @@ describe('level validation', () => {
 });
 
 describe('reachability', () => {
-  it.each(all.filter((l) => l.kind !== 'test').map((l) => [l.id, l] as const))('%s: every star, red coin and checkpoint can be reached', (_, level) => {
+  it.each(all.filter((l) => l.kind === 'level' || l.kind === 'boss').map((l) => [l.id, l] as const))('%s: every star, red coin and checkpoint can be reached', (_, level) => {
     const r = reachLevel(level);
     expect(r.unreachable).toEqual([]);
     // boss levels: the fight itself is added by the leaderboard (bossMinMs)
