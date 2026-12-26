@@ -3,6 +3,8 @@ import { initPhysics } from '../physics/world';
 import { BTN, makeInput, type PlayerInput } from '../player/input';
 import { GEV, Sim } from '../sim/sim';
 import { LEVELS } from './index';
+import { buildTerrain } from './terrain';
+
 
 beforeAll(() => initPhysics());
 
@@ -100,6 +102,22 @@ describe('replay bot plays every level to the goal', () => {
     ]);
     expectGoal(r);
   });
+
+  /** Runs along the middle of the trail; jumps right before the given distances (logs on the way). */
+  const alongTrail = (id: string, jumps: number[] = []) => {
+    const t = buildTerrain(LEVELS[id].terrain!);
+    const legs: Leg[] = [];
+    for (let s = 6; s < t.length() - 3; s += 3) {
+      const [x, , z] = t.at(s);
+      legs.push({ to: [x, z], near: 1.2, jump: jumps.some((j) => j >= s && j < s + 3) });
+    }
+    const [x, , z] = t.at(t.length() - 3);
+    return play(id, [...legs, { to: [x, z] }]);
+  };
+
+  it('w1-l4 Alpweg', () => expectGoal(alongTrail('w1-l4', [24, 73, 141, 145])));
+
+  it('w1-l5 Bachtobel', () => expectGoal(alongTrail('w1-l5', [22, 87, 145])));
 
   it('w1-l2 Brückenweg', () => {
     const r = play('w1-l2', [

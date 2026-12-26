@@ -9,11 +9,17 @@ export interface Prefs {
   camSpeed: number;
   /** gamepad stick dead zone (0..0.5) */
   deadZone: number;
+  /** 'arcade': forward runs straight, left/right steer (like a racing game); 'camera': stick relative to the camera */
+  steering: Steering;
+  /** id of the chosen figure (render/figures) */
+  figure: string;
 }
+
+export type Steering = 'arcade' | 'camera';
 
 const KEY = 'spidi-run-prefs';
 
-export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({ name: 'Spieler 1', graphics: 'auto', invertY: false, camSpeed: 1, deadZone: 0.15 });
+export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({ name: 'Spieler 1', graphics: 'auto', invertY: false, camSpeed: 1, deadZone: 0.15, steering: 'arcade', figure: 'skier' });
 
 export function loadPrefs(): Prefs {
   try {

@@ -15,6 +15,8 @@ Spidi Race (github.com/defendeggu/spidi-race) – gleicher Stil, gleiche Struktu
 - Physik nur über shared/src/physics/world.ts (Rapier gekapselt, austauschbar).
 - Alle Spielgefühl-Werte in shared/src/player/tuning.ts, keine Magic Numbers in der Logik.
 - Levels sind Daten in shared/src/levels/. Nach jeder Leveländerung: npm test.
+- Weg-Levels: Gelände in `terrain` (shared/src/levels/terrain.ts); Physik und Bild teilen sich die Dreiecke.
+- Spielfiguren (client/src/render/figures/) unterscheiden sich nur im Aussehen, nie in Kollision oder Tempo.
 - Der Referenz-Hash in shared/src/sim/sim.test.ts ändert sich bei jeder Physik-, Bewegungs- oder
   Testgelände-Änderung: bewusst mit `npx vitest run -u` erneuern (alte Replays werden ungültig).
 - UI-Texte auf Deutsch (Schweizer Schreibweise: "ss" statt "ß"). HTML nur über html.ts (Escaping).

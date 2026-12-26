@@ -7,6 +7,7 @@ export * from './levelSchema';
 export * from './blocks';
 export * from './blockFootprints';
 export * from './levels/geometry';
+export * from './levels/terrain';
 export * from './levels/validate';
 export * from './levels/reach';
 export * from './levels/index';

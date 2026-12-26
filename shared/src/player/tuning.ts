@@ -13,6 +13,14 @@ export interface Tuning {
   brake: number;
   /** how fast Spidi turns towards the stick direction on the ground (rad/s) */
   turnRate: number;
+  /** arcade steering: turning speed at full left/right on the ground (rad/s) */
+  steerRate: number;
+  /** arcade steering: share of steerRate in the air, while rolling and while diving (0..1) */
+  steerAir: number;
+  steerRoll: number;
+  steerDive: number;
+  /** arcade steering: pulling back walks backwards at this share of the speed (0..1) */
+  reverseFactor: number;
 
   /** held jump: first, second and third jump of a chain (m) */
   jumpHeight: number;
@@ -152,6 +160,11 @@ export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
   accel: 40,
   brake: 60,
   turnRate: 14,
+  steerRate: 2.4,
+  steerAir: 0.7,
+  steerRoll: 0.4,
+  steerDive: 0.25,
+  reverseFactor: 0.5,
 
   jumpHeight: 2.2,
   doubleJumpHeight: 2.8,
@@ -211,6 +224,9 @@ export const TUNING_SLIDERS: { key: keyof Tuning; label: string; min: number; ma
   { key: 'runSpeed', label: 'Renntempo', min: 3, max: 16, step: 0.5 },
   { key: 'accel', label: 'Beschleunigung', min: 5, max: 120, step: 5 },
   { key: 'brake', label: 'Bremsen', min: 5, max: 150, step: 5 },
+  { key: 'steerRate', label: 'Lenken rad/s', min: 0.5, max: 10, step: 0.1 },
+  { key: 'steerAir', label: 'Lenken Luft', min: 0, max: 1, step: 0.05 },
+  { key: 'reverseFactor', label: 'Rückwärts', min: 0, max: 1, step: 0.05 },
   { key: 'jumpHeight', label: 'Sprunghöhe', min: 0.5, max: 5, step: 0.1 },
   { key: 'doubleJumpHeight', label: 'Doppelsprung', min: 0.5, max: 6, step: 0.1 },
   { key: 'tripleJumpHeight', label: 'Dreifachsprung', min: 0.5, max: 8, step: 0.1 },

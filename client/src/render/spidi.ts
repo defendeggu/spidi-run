@@ -1,194 +1,181 @@
 import * as THREE from 'three';
-import { EV, PLAYER_HEIGHT, type PlayerMode } from '@spidi/shared';
+import { PLAYER_HEIGHT } from '@spidi/shared';
+import { lowGraphics } from '../renderer';
+import { swordAndShield } from './figures/items';
+import { Motion, Owned, PIVOT, type Figure, type SpidiPose } from './figures/motion';
+import { buildBody, type BodyGeometry } from './skier/body';
+import { cuffGeometry, footGeometry, headGeometry, type GearColors } from './skier/gear';
+import { blend, BODY, BONES, POSES, runPose, solvePose, STAND, type Joint, type Pose } from './skier/pose';
+import { bibTexture, suitMaterial } from './skier/suit';
 
-/** Colour variants for players 1–4 (concept 3.1). */
-export const SPIDI_COLORS = ['#e8433a', '#2f7fe0', '#3cb44b', '#f2b705'];
+/** Helmet colours for players 1–4 (concept 3.1): everybody wears the cheese suit. */
+export const SPIDI_COLORS = ['#e8433a', '#2f7fe0', '#3cb44b', '#8d4bd6'];
+const CHEESE_YELLOW = '#ffc61a';
 
-export interface SpidiPose {
-  mode: PlayerMode;
-  modeTicks: number;
-  /** horizontal speed (m/s) */
-  speed: number;
-  vy: number;
-  grounded: boolean;
-  chain: number;
-  events: number;
-  /** length of a roll in ticks (from the tuning) */
-  rollTicks: number;
-  /** remaining ticks of the slash / spin, the shield is up, blinking after a hit */
-  attackTicks?: number;
-  attackLen?: number;
-  spinTicks?: number;
-  shield?: boolean;
-  invuln?: number;
-  /** the level is done: arms up */
-  cheer?: boolean;
-}
+/** the figure is modelled life-size and drawn as tall as the capsule of the simulation */
+const SCALE = PLAYER_HEIGHT / 1.92;
+/** a slightly bigger head reads better from afar */
+const HEAD = 1.22;
+/** distance covered in one run cycle at full speed (m) */
+const STRIDE = 2.5;
+
+let sharedBody: BodyGeometry | null = null;
 
 /**
- * Spidi as a procedural low-poly figure (a round body with eyes, hands and feet) until a Kenney
- * character is chosen (concept 14). The animation is procedural too: run cycle, squash & stretch,
- * salto on the triple jump, spin before the ground pound, roll and dive.
+ * Spidi: the ski racer from Spidi Ski in his cheese suit, with helmet, goggles, start number and boots.
+ * One smooth body bends with its bones; the poses (skier/pose.ts) are blended into each other. Sword and
+ * shield only appear while they are used.
  */
-export class SpidiModel {
-  readonly group = new THREE.Group();
-  private pivot = new THREE.Group();
-  private body: THREE.Group;
-  private feet: THREE.Mesh[] = [];
-  private hands: THREE.Mesh[] = [];
+export class SpidiModel implements Figure {
+  // he is no rubber ball: only gently squeezed
+  private motion = new Motion({ jump: 1.12, land: 0.9, pound: 0.78 });
+  private figure = new THREE.Group();
+  private bones = BONES.map(() => new THREE.Bone());
+  private feet: THREE.Group[] = [];
+  private skeleton: THREE.Skeleton;
+  private pose: Pose = { ...STAND };
   private phase = 0;
-  private squash = 1;
-  private squashVel = 0;
-  private spin = 0;
   private sword: THREE.Group;
-  private shieldMesh: THREE.Mesh;
-  private time = 0;
+  private shieldMesh: THREE.Group;
+  private own = new Owned();
 
-  constructor(color = SPIDI_COLORS[0]) {
-    const skin = new THREE.MeshLambertMaterial({ color });
-    const belly = new THREE.MeshLambertMaterial({ color: '#ffe9d2' });
-    const white = new THREE.MeshLambertMaterial({ color: '#ffffff' });
-    const black = new THREE.MeshBasicMaterial({ color: '#111111' });
-    const dark = new THREE.MeshLambertMaterial({ color: '#3a2a22' });
-    const h = PLAYER_HEIGHT;
+  constructor(color = SPIDI_COLORS[0], number = 1) {
+    const { keep } = this.own;
+    const suit = new THREE.Color(CHEESE_YELLOW);
+    const colors: GearColors = { suit, dark: new THREE.Color(0x161b28), light: new THREE.Color(0xf4f6fa) };
+    const boot = new THREE.Color(color).multiplyScalar(0.9);
+    const body = (sharedBody ??= buildBody(lowGraphics ? 0.026 : 0.019));
+    const skin = new THREE.SkinnedMesh(body.geometry, keep(suitMaterial(colors, keep(bibTexture(number, color)))));
+    this.skeleton = keep(new THREE.Skeleton(this.bones, body.inverses));
+    this.figure.add(...this.bones, skin);
+    skin.bind(this.skeleton, new THREE.Matrix4());
+    // the bounds of the bind pose do not fit the moving body
+    skin.frustumCulled = false;
 
-    // the pivot sits in the middle of the body: flips and rolls turn around it
-    this.pivot.position.y = h * 0.45;
-    this.group.add(this.pivot);
-    this.body = new THREE.Group();
-    this.pivot.add(this.body);
-
-    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 14), skin);
-    torso.scale.set(1, 1.08, 0.95);
-    const tummy = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), belly);
-    tummy.position.set(0, -0.2, -0.22);
-    tummy.scale.set(1, 0.85, 0.6);
-    this.body.add(torso, tummy);
-    for (const side of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), white);
-      eye.position.set(side * 0.15, 0.14, -0.33);
-      eye.scale.set(1, 1.25, 0.7);
-      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), black);
-      pupil.position.set(side * 0.15, 0.15, -0.42);
-      this.body.add(eye, pupil);
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), skin);
-      hand.position.set(side * 0.45, -0.08, 0);
-      this.body.add(hand);
-      this.hands.push(hand);
-      const foot = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), dark);
-      foot.scale.set(1, 0.7, 1.4);
-      foot.position.set(side * 0.17, -h * 0.45 + 0.08, -0.03);
-      this.pivot.add(foot);
+    const matte = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }));
+    const glossy = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, side: THREE.DoubleSide }));
+    const lens = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.35, emissive: 0x2a1220, side: THREE.DoubleSide }));
+    const add = (parent: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material) => {
+      const mesh = new THREE.Mesh(keep(g), m);
+      parent.add(mesh);
+      return mesh;
+    };
+    const head = headGeometry({ ...colors, suit: new THREE.Color(color) });
+    add(this.bone('head'), head.shell, glossy);
+    add(this.bone('head'), head.matte, matte);
+    add(this.bone('head'), head.lens, lens);
+    this.bone('head').scale.setScalar(HEAD);
+    for (const side of ['L', 'R'] as const) {
+      add(this.bone(`shin${side}`), cuffGeometry(colors, boot, BODY.shin), glossy);
+      const foot = new THREE.Group();
+      add(foot, footGeometry(colors, boot), glossy);
       this.feet.push(foot);
+      this.figure.add(foot);
     }
-    // a small antenna with a ball: Spidi's trademark
-    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.22, 6), dark);
-    stalk.position.set(0, 0.52, 0.02);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshLambertMaterial({ color: '#ffd23f' }));
-    ball.position.set(0, 0.64, 0.02);
-    this.body.add(stalk, ball);
 
-    // sword in the right hand, shield on the left (world 1 items, concept 3.4)
-    this.sword = new THREE.Group();
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.1), new THREE.MeshLambertMaterial({ color: '#dfe6ee', emissive: '#222831' }));
-    blade.position.y = 0.3;
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.24), new THREE.MeshLambertMaterial({ color: '#ffcf3a' }));
-    guard.position.y = 0.05;
-    this.sword.add(blade, guard);
-    this.sword.position.set(0, 0, 0);
-    this.hands[1].add(this.sword);
-    this.shieldMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.06, 18), new THREE.MeshLambertMaterial({ color: '#3a7bd5', emissive: '#0b1a33' }));
-    this.shieldMesh.rotation.z = Math.PI / 2;
-    this.shieldMesh.position.set(-0.08, 0, 0);
-    this.hands[0].add(this.shieldMesh);
+    // sword in the right hand, shield on the left forearm (world 1 items, concept 3.4)
+    const items = swordAndShield(this.own);
+    this.sword = items.sword;
+    this.shieldMesh = items.shield;
+    // +y of the hand bone runs along the arm: the blade continues it
+    this.sword.position.set(0, 0.06, 0);
+    this.bone('handR').add(this.sword);
 
+    this.shieldMesh.position.set(0, 0.16, 0.08);
+    this.shieldMesh.rotation.x = Math.PI / 2;
+    this.bone('forearmL').add(this.shieldMesh);
+
+    this.figure.position.y = -PIVOT;
+    this.figure.scale.setScalar(SCALE);
+    this.motion.pivot.add(this.figure);
     this.group.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) o.castShadow = true;
+      if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;
     });
+    this.apply();
   }
 
-  /** Places and animates the figure for a frame. */
-  update(dt: number, pos: { x: number; y: number; z: number }, yaw: number, s: SpidiPose) {
-    this.time += dt;
-    this.group.position.set(pos.x, pos.y, pos.z);
-    this.group.rotation.y = yaw;
-    // blinking while invulnerable after a hit
-    this.group.visible = !(s.invuln && s.invuln > 0 && Math.floor(this.time * 14) % 2 === 0);
+  get group() {
+    return this.motion.group;
+  }
 
-    // squash & stretch: kicked by events, springs back to 1
-    if (s.events & (EV.jump | EV.doubleJump | EV.tripleJump)) this.squash = 1.3;
-    if (s.events & EV.land) this.squash = 0.72;
-    if (s.events & EV.poundLand) this.squash = 0.55;
-    const k = 180, damp = 14;
-    this.squashVel += ((1 - this.squash) * k - this.squashVel * damp) * dt;
-    this.squash += this.squashVel * dt;
-    const sq = THREE.MathUtils.clamp(this.squash, 0.5, 1.5);
-    this.pivot.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+  private bone(n: (typeof BONES)[number]) {
+    return this.bones[BONES.indexOf(n)];
+  }
 
-    // run cycle: feet and hands swing with the distance covered
-    const run = s.grounded && (s.mode === 'run' || s.mode === 'idle' || s.mode === 'land') ? Math.min(1, s.speed / 8) : 0;
-    this.phase += s.speed * dt * 2.4;
-    const swing = Math.sin(this.phase) * run;
-    this.feet[0].position.z = -0.03 + swing * 0.22;
-    this.feet[1].position.z = -0.03 - swing * 0.22;
-    this.feet[0].position.y = -PLAYER_HEIGHT * 0.45 + 0.08 + Math.max(0, Math.cos(this.phase)) * 0.12 * run;
-    this.feet[1].position.y = -PLAYER_HEIGHT * 0.45 + 0.08 + Math.max(0, -Math.cos(this.phase)) * 0.12 * run;
-    this.hands[0].position.z = -swing * 0.18;
-    this.hands[1].position.z = swing * 0.18;
-    // a little bobbing while running, breathing while standing
-    this.body.position.y = run > 0 ? Math.abs(Math.sin(this.phase)) * 0.06 * run : Math.sin(performance.now() / 600) * 0.012;
-    // in the air the hands go up
-    const air = s.grounded ? 0 : 1;
-    for (const hand of this.hands) hand.position.y = -0.08 + air * 0.22;
-    // shield: left hand in front of the body; slash: the right hand swings from right to left
-    const left = this.hands[0], right = this.hands[1];
-    left.position.x = -0.45;
-    right.position.x = 0.45;
-    if (s.shield) left.position.set(-0.18, 0.02, -0.42);
-    this.shieldMesh.rotation.set(0, s.shield ? Math.PI / 2 : 0, Math.PI / 2);
-    this.sword.rotation.set(0, 0, 0);
+  private apply() {
+    const rig = solvePose(this.pose);
+    const put = (o: THREE.Object3D, j: Joint) => {
+      o.position.copy(j.pos);
+      o.quaternion.copy(j.quat);
+    };
+    BONES.forEach((n, i) => put(this.bones[i], rig.bones[n]));
+    this.feet.forEach((f, i) => put(f, rig.feet[i]));
+  }
+
+  /** What the figure should look like right now, and how fast it gets there (1/s). */
+  private target(s: SpidiPose): { pose: Pose; rate: number } {
+    const onFeet = s.grounded && (s.mode === 'run' || s.mode === 'idle' || s.mode === 'land');
+    let pose: Pose;
+    let rate = 16;
+    if (s.mode === 'groundPound') pose = { ...(s.modeTicks < 12 ? POSES.tuck : POSES.pound) };
+    else if (s.mode === 'poundLand') {
+      pose = { ...POSES.land };
+      rate = 30;
+    } else if (s.mode === 'roll') {
+      pose = { ...POSES.tuck };
+      rate = 26;
+    } else if (s.mode === 'dive') pose = { ...POSES.dive };
+    else if (s.mode === 'hurt') pose = { ...POSES.hurt };
+    else if (!onFeet) {
+      if (s.chain === 3 && s.mode === 'jump') pose = { ...POSES.tuck };
+      else {
+        // from the jump into the fall while the speed turns
+        pose = { ...POSES.jump };
+        blend(pose, POSES.fall, THREE.MathUtils.clamp(0.5 - s.vy / 7, 0, 1));
+      }
+      rate = 13;
+    } else if (s.speed > 0.4) {
+      pose = runPose(this.phase, Math.min(1, 0.25 + s.speed / 9));
+      rate = 38;
+    } else {
+      // idle: breathing, shifting the weight, looking around
+      const b = Math.sin(this.motion.time * 2.1), w = Math.sin(this.motion.time * 0.7);
+      pose = { ...STAND, hipY: STAND.hipY - 0.012 + 0.006 * b, chestPitch: 0.05 + 0.02 * b, chestRoll: 0.03 * w, hipYaw: 0.04 * w, handLY: -0.46 + 0.01 * b, handRY: -0.46 + 0.01 * b, headYaw: 0.5 * Math.sin(this.motion.time * 0.45) * Math.max(0, Math.sin(this.motion.time * 0.23)) };
+      rate = 12;
+    }
+    if (s.mode === 'land' && s.modeTicks < 5) blend(pose, POSES.land, 0.6);
+
+    // fighting: the arms (and the turn of the chest) go over the movement
+    if (s.shield) Object.assign(pose, { handLX: -0.02, handLY: -0.14, handLZ: -0.4, chestYaw: -0.25, headYaw: 0 });
     if (s.attackTicks && s.attackLen) {
-      const f = 1 - s.attackTicks / s.attackLen;
-      const a = -1.2 + f * 2.6;
-      right.position.set(Math.cos(a) * 0.5, 0.05, -Math.abs(Math.sin(a)) * 0.45 - 0.1);
-      this.sword.rotation.set(-Math.PI / 2, 0, -a);
+      const f = 1 - s.attackTicks / s.attackLen, a = -1.3 + 2.9 * (1 - (1 - f) ** 2);
+      Object.assign(pose, { chestYaw: -0.7 + 1.5 * f, handRX: Math.cos(a) * 0.5 - 0.05, handRY: -0.02 - 0.2 * f, handRZ: -0.2 - Math.abs(Math.sin(a)) * 0.35 + Math.max(0, -Math.cos(a)) * 0.1 });
+      rate = 45;
     } else if (s.spinTicks) {
-      right.position.set(0.55, 0, -0.1);
-      this.sword.rotation.set(0, 0, -Math.PI / 2);
+      Object.assign(pose, { handRX: 0.54, handRY: -0.06, handRZ: -0.04, handLX: -0.5, handLY: -0.1, handLZ: 0 });
+      rate = 30;
     }
-    if (s.cheer) {
-      left.position.set(-0.4, 0.45, 0);
-      right.position.set(0.4, 0.45, 0);
+    if (s.cheer && s.grounded) {
+      const hop = Math.abs(Math.sin(this.motion.time * 5));
+      pose = { ...POSES.cheer, hipY: POSES.cheer.hipY - 0.1 * (1 - hop) };
+      pose.handLY += 0.06 * hop;
+      pose.handRY += 0.06 * hop;
     }
+    return { pose, rate };
+  }
 
-    // whole-body rotations of the special moves
-    let pitch = 0;
-    let lean = Math.min(0.25, s.speed * 0.02) * (s.grounded ? 1 : 0.4);
-    const ticks = s.modeTicks;
-    if (s.mode === 'jump' && s.chain === 3) pitch = -Math.min(1, ticks / 40) * Math.PI * 2; // salto
-    if (s.mode === 'roll') pitch = -Math.min(1, ticks / s.rollTicks) * Math.PI * 2;
-    if (s.mode === 'dive') {
-      pitch = -Math.PI * 0.42;
-      lean = 0;
-    }
-    if (s.mode === 'groundPound') {
-      // spin while hanging in the air, then drop
-      this.spin += dt * 30 * (ticks < 12 ? 1 : 0);
-      lean = 0;
-    } else if (s.spinTicks) {
-      this.spin += dt * 26;
-    } else this.spin = 0;
-    if (s.mode === 'hurt') {
-      pitch = 0.5;
-      lean = 0;
-    }
-    this.pivot.rotation.set(pitch - lean, this.spin, 0);
+  update(dt: number, pos: { x: number; y: number; z: number }, yaw: number, s: SpidiPose) {
+    this.motion.update(dt, pos, yaw, s);
+    this.phase += ((s.speed * dt) / (STRIDE * (0.55 + 0.45 * Math.min(1, s.speed / 8)))) * Math.PI * 2 * (s.reverse ? -1 : 1);
+    const { pose, rate } = this.target(s);
+    blend(this.pose, pose, 1 - Math.exp(-rate * dt));
+    this.apply();
+    this.sword.visible = !!(s.attackTicks || s.spinTicks);
+    this.shieldMesh.visible = !!s.shield;
   }
 
   dispose() {
-    this.group.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh) m.geometry.dispose();
-    });
+    // the body surface is shared by all figures and kept
+    this.own.dispose();
   }
 }

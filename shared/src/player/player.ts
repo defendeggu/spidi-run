@@ -132,6 +132,8 @@ export interface Ctx {
   held: number;
   /** stick as world direction, length 0..1 */
   move: { x: number; z: number; len: number };
+  /** arcade steering (BTN.steer): the facing follows left/right, not the move direction */
+  arcade: boolean;
 }
 
 interface ModeDef {
@@ -175,6 +177,45 @@ function turnTowards(p: PlayerState, x: number, z: number, rate: number) {
 
 const forward = (yaw: number) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
 
+/** Turns towards the move direction; with arcade steering the facing is set by left/right instead. */
+function face(c: Ctx, rate: number) {
+  if (!c.arcade) turnTowards(c.p, c.move.x, c.move.z, rate);
+}
+
+/** Share of the steering speed per mode (arcade steering); modes left out cannot be steered. */
+function steerFactor(t: Tuning, mode: PlayerMode) {
+  switch (mode) {
+    case 'idle':
+    case 'run':
+    case 'land':
+      return 1;
+    case 'jump':
+    case 'fall':
+      return t.steerAir;
+    case 'roll':
+      return t.steerRoll;
+    case 'dive':
+      return t.steerDive;
+    default:
+      return 0;
+  }
+}
+
+/**
+ * Arcade steering: left/right turns Spidi, forward runs straight along the facing, back walks
+ * backwards. Returns the resulting move as a world direction, like the camera-relative stick.
+ */
+function arcadeMove(p: PlayerState, t: Tuning, turn: number, throttle: number) {
+  if (Math.abs(turn) >= DEADZONE) p.yaw -= turn * t.steerRate * steerFactor(t, p.mode) * DT;
+  if (Math.abs(throttle) < DEADZONE) return { x: 0, z: 0, len: 0 };
+  const f = forward(p.yaw);
+  const amount = throttle > 0 ? throttle : throttle * t.reverseFactor;
+  return { x: f.x * amount, z: f.z * amount, len: Math.abs(amount) };
+}
+
+/** stick deflections below this count as zero */
+const DEADZONE = 0.08;
+
 /** Slower while attacking or holding the shield. */
 function combatFactor(p: PlayerState, t: Tuning) {
   if (p.spinTicks > 0) return t.spinMoveFactor;
@@ -190,7 +231,7 @@ function groundMove(c: Ctx, factor = 1) {
   const dir = move.len > 0 ? { x: move.x / move.len, z: move.z / move.len } : { x: 0, z: 0 };
   steer(p, dir.x * speed, dir.z * speed, t.accel, t.brake);
   // behind the shield Spidi keeps facing forward and side-steps
-  if (!p.shield) turnTowards(p, move.x, move.z, t.turnRate);
+  if (!p.shield) face(c, t.turnRate);
 }
 
 /** Air control: weaker acceleration, the speed limit of the take-off is kept. */
@@ -209,7 +250,7 @@ function airMove(c: Ctx) {
     // no input: drift on, slowing down gently
     steer(p, 0, 0, 0, t.brake * t.airControl * 0.25);
   }
-  turnTowards(p, move.x, move.z, t.turnRate * 0.5);
+  face(c, t.turnRate * 0.5);
 }
 
 function gravity(p: PlayerState, t: Tuning) {
@@ -346,7 +387,7 @@ const MODES: Record<PlayerMode, ModeDef> = {
   roll: {
     enter(c) {
       const { p, t, move } = c;
-      if (move.len > 0.2) p.yaw = Math.atan2(-move.x, -move.z);
+      if (move.len > 0.2 && !c.arcade) p.yaw = Math.atan2(-move.x, -move.z);
       const f = forward(p.yaw);
       p.vel.x = f.x * t.rollSpeed;
       p.vel.z = f.z * t.rollSpeed;
@@ -355,7 +396,7 @@ const MODES: Record<PlayerMode, ModeDef> = {
     tick(c) {
       const { p, t, pressed } = c;
       // slight steering while rolling
-      turnTowards(p, c.move.x, c.move.z, t.turnRate * 0.25);
+      face(c, t.turnRate * 0.25);
       const f = forward(p.yaw);
       const speed = t.rollSpeed;
       p.vel.x = f.x * speed;
@@ -382,7 +423,7 @@ const MODES: Record<PlayerMode, ModeDef> = {
   dive: {
     enter(c) {
       const { p, t, move } = c;
-      if (move.len > 0.2) p.yaw = Math.atan2(-move.x, -move.z);
+      if (move.len > 0.2 && !c.arcade) p.yaw = Math.atan2(-move.x, -move.z);
       const f = forward(p.yaw);
       const speed = Math.max(t.diveSpeed, Math.hypot(p.vel.x, p.vel.z));
       p.vel.x = f.x * speed;
@@ -394,7 +435,7 @@ const MODES: Record<PlayerMode, ModeDef> = {
     },
     tick(c) {
       const { p, t } = c;
-      turnTowards(p, c.move.x, c.move.z, t.turnRate * 0.15);
+      face(c, t.turnRate * 0.15);
       const f = forward(p.yaw);
       const speed = Math.hypot(p.vel.x, p.vel.z);
       p.vel.x = f.x * speed;
@@ -437,8 +478,10 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, t: Tuning, env: P
   const pressed = held & ~p.prevButtons;
   p.prevButtons = held;
   const mx = input.moveX / 127, mz = input.moveZ / 127;
+  const arcade = !!(held & BTN.steer);
   const len = Math.min(1, Math.hypot(mx, mz));
-  const c: Ctx = { p, input, t, pressed, held, move: { x: mx, z: mz, len: len < 0.08 ? 0 : len } };
+  const move = arcade ? arcadeMove(p, t, mx, mz) : { x: mx, z: mz, len: len < DEADZONE ? 0 : len };
+  const c: Ctx = { p, input, t, pressed, held, move, arcade };
   if (c.move.len === 0) c.move.x = c.move.z = 0;
 
   if (p.jumpBuffer > 0) p.jumpBuffer--;

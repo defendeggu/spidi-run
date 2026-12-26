@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { coinPositions, levelById, levelSurfaces, LEVELS, Sim, type LevelDef, type Vec3 } from '@spidi/shared';
 import { EntityView } from '../render/entities';
 import { LevelView } from '../render/levelView';
-import { SpidiModel } from '../render/spidi';
+import { figureById } from '../render/figures';
+import type { Figure } from '../render/figures/motion';
 import { renderViewports } from '../renderer';
 
 /** the level behind the main menu */
-const MENU_LEVEL = 'w1-l1';
+const MENU_LEVEL = 'w1-l4';
 
 /**
  * The scene behind the menus: Spidi idling at the start of world 1, the camera slowly circling.
@@ -15,16 +16,34 @@ const MENU_LEVEL = 'w1-l1';
  * (`@<type>:<id or number>`, e.g. `@redcoin:3`, `@enemy:0`, `@checkpoint:1`).
  */
 export class Backdrop {
-  private camera = new THREE.PerspectiveCamera(50, 1, 0.3, 600);
+  private camera = new THREE.PerspectiveCamera(50, 1, 0.3, 1100);
   private view: LevelView | null = null;
   private entities: EntityView | null = null;
   private sim: Sim | null = null;
-  private spidi: SpidiModel | null = null;
+  private spidi: Figure | null = null;
   private raf = 0;
   private last = 0;
   private time = 0;
   private focus: Vec3 | null = null;
   private bounds = { cx: 0, cz: 0, r: 30, top: 0 };
+
+  /** seconds since a figure was chosen: it cheers for a moment */
+  private chosen = Infinity;
+
+  constructor(private figure: string) {}
+
+  /** Puts another figure on the meadow behind the menu. */
+  setFigure(id: string) {
+    if (this.spidi && id !== this.figure) this.chosen = 0;
+    this.figure = id;
+    if (!this.view) return;
+    if (this.spidi) {
+      this.view.scene.remove(this.spidi.group);
+      this.spidi.dispose();
+    }
+    this.spidi = figureById(id).make();
+    this.view.scene.add(this.spidi.group);
+  }
 
   show() {
     if (!this.view) {
@@ -36,8 +55,7 @@ export class Backdrop {
       this.entities = new EntityView(this.sim);
       this.view.scene.add(this.entities.group);
       if (!viewed) {
-        this.spidi = new SpidiModel();
-        this.view.scene.add(this.spidi.group);
+        this.setFigure(this.figure);
       } else {
         document.getElementById('ui')!.style.display = 'none';
         this.focus = viewTarget(level);
@@ -77,9 +95,10 @@ export class Backdrop {
       this.camera.position.set(c.x + Math.sin(a) * r, c.y + (this.focus ? 7 : 2.4), c.z + Math.cos(a) * r);
       this.camera.lookAt(c.x, c.y + 0.8, c.z);
     }
+    this.chosen += dt;
     if (this.spidi) {
       this.spidi.update(dt, { x: sx, y: sy, z: sz }, this.time * 0.15 + 0.6 + Math.PI, {
-        mode: 'idle', modeTicks: 0, speed: 0, vy: 0, grounded: true, chain: 0, events: 0, rollTicks: 1,
+        mode: 'idle', modeTicks: 0, speed: 0, vy: 0, grounded: true, chain: 0, events: 0, rollTicks: 1, cheer: this.chosen < 1.3,
       });
     }
     this.entities?.update(dt);

@@ -3,7 +3,7 @@ import type { ThemeId } from '@spidi/shared';
 /** Sky, fog and light of a level (concept 7.4: per world). */
 export interface Theme {
   sky: string;
-  /** colour near the horizon (gradient of the sky dome) */
+  /** colour near the horizon; also the fog */
   horizon: string;
   fogNear: number;
   fogFar: number;
@@ -14,11 +14,21 @@ export interface Theme {
   sunIntensity: number;
   /** sun direction (from the focus point) */
   sunDir: [number, number, number];
+  /** share of the sky covered with clouds (0..1) */
+  clouds: number;
+  /** strength of the light reflected from the sky */
+  ambient: number;
+  /** trees on the hills: share of firs (0..1) */
+  firs: number;
 }
 
+const day = { hemiSky: '#cfe8ff', hemiGround: '#7d8a4e', hemi: 0.95, sun: '#ffefcf', sunIntensity: 3.1, clouds: 0.5, ambient: 0.65, firs: 0.45 };
+
 export const THEMES: Record<ThemeId, Theme> = {
-  grey: { sky: '#8fd3ff', horizon: '#8fd3ff', fogNear: 60, fogFar: 180, hemiSky: '#dff4ff', hemiGround: '#7a6a55', hemi: 1.6, sun: '#fff4e0', sunIntensity: 2.2, sunDir: [12, 25, 8] },
-  meadow: { sky: '#5fb4f5', horizon: '#c9ecff', fogNear: 70, fogFar: 230, hemiSky: '#e8f6ff', hemiGround: '#6f8f4c', hemi: 1.5, sun: '#fff1d6', sunIntensity: 2.4, sunDir: [14, 26, 10] },
-  'meadow-sky': { sky: '#4aa3ee', horizon: '#e4f5ff', fogNear: 90, fogFar: 260, hemiSky: '#f2fbff', hemiGround: '#7d9a62', hemi: 1.7, sun: '#ffffff', sunIntensity: 2.3, sunDir: [10, 30, 6] },
-  'meadow-evening': { sky: '#6b5fb0', horizon: '#ffb37a', fogNear: 50, fogFar: 170, hemiSky: '#ffd9b8', hemiGround: '#5a4a5a', hemi: 1.3, sun: '#ffc690', sunIntensity: 2.2, sunDir: [-18, 14, 6] },
+  grey: { ...day, sky: '#4c9be6', horizon: '#c4e2f5', fogNear: 60, fogFar: 220, sunDir: [16, 26, 11] },
+  meadow: { ...day, sky: '#2f86e0', horizon: '#c3e3f7', fogNear: 70, fogFar: 330, sunDir: [18, 25, 13] },
+  'meadow-sky': { ...day, sky: '#2577d6', horizon: '#d3ebfa', fogNear: 90, fogFar: 360, sunDir: [12, 29, 9], clouds: 0.62 },
+  'meadow-evening': { sky: '#43508f', horizon: '#ffbe8c', fogNear: 60, fogFar: 260, hemiSky: '#b3a3d6', hemiGround: '#6e5a4c', hemi: 1.0, sun: '#ffb066', sunIntensity: 3.2, sunDir: [-20, 12, 9], clouds: 0.55, ambient: 0.7, firs: 0.6 },
+  alp: { ...day, sky: '#2b80dc', horizon: '#c9e6f8', fogNear: 60, fogFar: 330, sunDir: [20, 24, 8], clouds: 0.45, firs: 0.5 },
+  tobel: { sky: '#3f7fc0', horizon: '#f6dcae', fogNear: 35, fogFar: 230, hemiSky: '#b9d3e8', hemiGround: '#6f7440', hemi: 1.0, sun: '#ffd08a', sunIntensity: 3.3, sunDir: [-20, 19, -7], clouds: 0.4, ambient: 0.65, firs: 0.8 },
 };

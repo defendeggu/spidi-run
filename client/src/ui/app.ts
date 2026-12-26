@@ -6,7 +6,7 @@ import { isTouchDevice, TouchControls } from '../input/touch';
 import { Backdrop } from './backdrop';
 import { html, setHtml, type SafeHtml } from './html';
 import { MenuNav } from './menuNav';
-import { showControls, showCredits, showLeaderboard, showMain, showResults, showWorld } from './menus';
+import { showControls, showCredits, showFigures, showLeaderboard, showMain, showResults, showWorld } from './menus';
 import { savePrefs } from './prefs';
 import { loadProgress, recordRun } from './progress';
 
@@ -17,7 +17,7 @@ import { loadProgress, recordRun } from './progress';
 export class App {
   readonly ui = document.getElementById('ui')!;
   readonly hudLayer = document.getElementById('hud')!;
-  readonly backdrop = new Backdrop();
+  readonly backdrop: Backdrop;
   /** the input manager owns the preferences (dead zone, camera speed are read every frame) */
   readonly prefs = input.prefs;
   readonly debug = /[?&]debug=1\b/.test(location.search);
@@ -26,6 +26,7 @@ export class App {
   screen = '';
 
   constructor() {
+    this.backdrop = new Backdrop(this.prefs.figure);
     const unlock = () => audio.unlock();
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
@@ -56,6 +57,7 @@ export class App {
   showMain() { showMain(this); }
   showControls() { showControls(this); }
   showCredits() { showCredits(this); }
+  showFigures() { showFigures(this); }
   showLeaderboard() { showLeaderboard(this); }
   showWorld(mode: GameMode) { showWorld(this, mode); }
 
@@ -65,7 +67,7 @@ export class App {
     this.backdrop.hide();
     this.game?.dispose();
     const before = loadProgress().stars[level.id] ?? [];
-    const game = new Game(this.hudLayer, { level, debug: this.debug, mode, before });
+    const game = new Game(this.hudLayer, { level, debug: this.debug, mode, before, figure: this.prefs.figure });
     this.game = game;
     this.ui.className = 'hidden';
     this.ui.innerHTML = '';

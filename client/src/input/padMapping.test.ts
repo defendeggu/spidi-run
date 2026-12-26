@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyDeadZone, readPad, resetTriggers, type PadLike } from './padMapping';
+import { applyDeadZone, circleToSquare, readPad, resetTriggers, type PadLike } from './padMapping';
 
 /** A pad with n buttons and m axes; `press` sets buttons (value 1), `axes` overrides axis values. */
 function pad(id: string, mapping: string, n: number, m: number, press: number[] = [], axes: Record<number, number> = {}): PadLike {
@@ -124,5 +124,19 @@ describe('dead zone', () => {
   it('a larger dead zone set in the menu is respected', () => {
     expect(readPad(pad(XBOX, 'standard', 17, 4, [], { 0: 0.3 }), 0.35).moveX).toBe(0);
     expect(readPad(pad(XBOX, 'standard', 17, 4, [], { 0: 0.3 }), 0.15).moveX).toBeGreaterThan(0);
+  });
+});
+
+describe('arcade stick mapping', () => {
+  it('a full diagonal gives full throttle and full turn', () => {
+    const d = circleToSquare(Math.SQRT1_2, Math.SQRT1_2);
+    expect(d.x).toBeCloseTo(1, 6);
+    expect(d.y).toBeCloseTo(1, 6);
+  });
+
+  it('keeps straight and partial deflections, and keys stay at 1', () => {
+    expect(circleToSquare(0, 0.5)).toEqual({ x: 0, y: 0.5 });
+    expect(circleToSquare(1, 1)).toEqual({ x: 1, y: 1 });
+    expect(circleToSquare(0, 0)).toEqual({ x: 0, y: 0 });
   });
 });

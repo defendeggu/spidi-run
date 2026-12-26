@@ -146,6 +146,7 @@ export class Sim {
     for (const s of levelShapes(level)) {
       if (s.kind === 'box') this.physics.addBox(s.at, s.half, s.rot);
       else if (s.kind === 'hull') this.physics.addHull(s.points);
+      else if (s.kind === 'mesh') this.physics.addMesh(s.vertices, s.indices, s.invisible);
       else this.physics.addCylinder(s.at, s.halfHeight, s.radius);
     }
     for (const c of entitiesOf(level, 'crate')) {

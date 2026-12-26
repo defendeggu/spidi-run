@@ -2,6 +2,32 @@
 
 Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+## [0.5.0] – 2026-12-26 · Wege, Figuren und neue Grafik
+
+### Neu
+- **Levels mit Weg**, ohne Abgrund: „Alpweg“ (`w1-l4`, erstes Level) mit Bach, Teich und Lichtung und „Bachtobel“ (`w1-l5`) mit Weggabelung, Brücken und Bachlauf. Böschungen und eine unsichtbare Wand halten die Figur auf dem Weg.
+- Gelände im Level-Format: `terrain` mit Wegen, Bächen und Teichen (`shared/src/levels/terrain.ts`), Physik als Dreiecksnetz, Hilfen `trailCoins`, `crossing`, `fallenLog`.
+- **Sechs Spielfiguren** zur Wahl (Hauptmenü → *Figur*): Spidi als Skirennfahrer im Käse-Dress aus Spidi Ski (Standard), Murmeli, Lotti, Blechbert, Flöckli und die bisherige Kugel. Unterschiede nur im Aussehen, Kollision und Bewegung sind gleich.
+- **Arcade-Lenkung** (Standard) wie in einem Rennspiel: vorwärts läuft immer geradeaus in Blickrichtung, links/rechts lenkt (allein: Drehen im Stand), zurück läuft rückwärts mit halbem Tempo. Gilt für Tastatur, Gamepad und Touch; Rolle und Hechtsprung gehen in Blickrichtung. Die Kamera bleibt hinter Spidi (rechter Stick / Maus schauen kurz umher).
+- Umschalten unter *Steuerung*: „Lenkung: Arcade“ oder „zur Kamera“ (bisheriges Verhalten).
+- Simulation: Eingabe-Flag `BTN.steer` mit `makeSteerInput(lenken, gas)`; Werte `steerRate`, `steerAir`, `steerRoll`, `steerDive`, `reverseFactor` in `tuning.ts`, im Debug-Overlay einstellbar, dort auch Lenkart und Blickrichtung.
+- Diagonale am runden Stick zählt bei Arcade-Lenkung als volles Gas plus volles Lenken.
+- Tests: geradeaus, Drehen im Stand, Kreis mit vollem Tempo, rückwärts, Rolle in Blickrichtung, Verfolgerkamera.
+
+### Geändert
+- **Grafik neu**: Oberflächen mit Relief (Gras, Erde, Fels, Kies, Mauerwerk, Holz, Rinde), Inseln mit überhängendem Gras und Felsunterseite, Bäume und Pflanzen mit Blättern, die sich im Wind bewegen, Wasser, Himmel mit Wolken, Bergen und Nebelmeer, Spiegelungen und neue Tonwerte.
+- Münzen, Sterne, Kisten, Federn, Fahnen, Schilder, Gegner und König Wackler neu modelliert; die Boss-Arena ist jetzt ein runder Grashügel.
+- Bäume, Felsen und Pilze entstehen im Browser statt aus den Kenney-Dateien; die Kollisionsformen sind gleich geblieben.
+- Reihenfolge in Welt 1: Alpweg, Inselsprung, Bachtobel, Brückenweg, Wolkenturm, Königshügel.
+
+### Behoben
+- Menüs, die höher als das Fenster sind, werden oben nicht mehr abgeschnitten.
+
+### Unverändert
+- Kamerabezogene Eingaben ergeben denselben Zustand wie bisher (Referenz-Hash gleich).
+
 ## [0.4.0] – 2026-11-01 · M3 Gegner, Kampf, Boss
 
 ### Neu

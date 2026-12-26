@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { initPhysics } from '../physics/world';
 import { Sim } from '../sim/sim';
 import type { GreyBox, LevelDef, MovingPlatformDef } from '../levelSchema';
-import { BTN, makeInput, NO_INPUT, type PlayerInput } from './input';
+import { BTN, makeInput, makeSteerInput, NO_INPUT, type PlayerInput } from './input';
 import { DT, EV, ticks } from './player';
 import { DEFAULT_TUNING } from './tuning';
 
@@ -269,6 +269,75 @@ describe('ground pound, roll and dive', () => {
     expect(distance(true)).toBeGreaterThan(distance(false) + 1);
   });
 });
+
+describe('arcade steering', () => {
+  it('forward runs straight along the facing, whatever the facing is', () => {
+    const sim = new Sim({ ...level(), spawnYaw: Math.PI / 2 });
+    run(sim, 60, makeSteerInput(0, 1));
+    const p = sim.players[0];
+    // facing +π/2 = towards −X
+    expect(-p.vel.x).toBeCloseTo(DEFAULT_TUNING.runSpeed, 1);
+    expect(Math.abs(p.vel.z)).toBeLessThan(1e-6);
+    expect(p.yaw).toBeCloseTo(Math.PI / 2, 6);
+    sim.dispose();
+  });
+
+  it('left or right alone turns on the spot at steerRate', () => {
+    const sim = new Sim(level());
+    run(sim, 10);
+    const start = { ...sim.players[0].pos };
+    run(sim, 30, makeSteerInput(1, 0));
+    const p = sim.players[0];
+    // right = clockwise seen from above = yaw decreasing
+    expect(p.yaw).toBeCloseTo(-DEFAULT_TUNING.steerRate * 30 * DT, 1);
+    expect(p.mode).toBe('idle');
+    expect(Math.hypot(p.pos.x - start.x, p.pos.z - start.z)).toBeLessThan(0.01);
+    sim.dispose();
+  });
+
+  it('forward plus left drives a circle at full speed', () => {
+    const sim = new Sim(level());
+    const speeds: number[] = [];
+    const turns = Math.round((2 * Math.PI) / (DEFAULT_TUNING.steerRate * DT));
+    run(sim, 60 + turns, makeSteerInput(-1, 1), () => speeds.push(Math.hypot(sim.players[0].vel.x, sim.players[0].vel.z)));
+    const p = sim.players[0];
+    expect(p.yaw).toBeCloseTo((60 + turns) * DEFAULT_TUNING.steerRate * DT, 1);
+    expect(Math.min(...speeds.slice(60))).toBeGreaterThan(DEFAULT_TUNING.runSpeed * 0.9);
+    sim.dispose();
+  });
+
+  it('back walks backwards slower and keeps the facing', () => {
+    const sim = new Sim(level());
+    run(sim, 60, makeSteerInput(0, -1));
+    const p = sim.players[0];
+    expect(p.vel.z).toBeCloseTo(speedAt(DEFAULT_TUNING.reverseFactor), 1);
+    expect(p.yaw).toBeCloseTo(0, 6);
+    sim.dispose();
+  });
+
+  it('roll and dive go along the facing, not along the pulled-back stick', () => {
+    const sim = new Sim(level());
+    run(sim, 10);
+    run(sim, 2, (i) => makeSteerInput(0, -1, i === 0 ? BTN.roll : 0));
+    const p = sim.players[0];
+    expect(p.mode).toBe('roll');
+    expect(-p.vel.z).toBeCloseTo(DEFAULT_TUNING.rollSpeed, 1);
+    sim.dispose();
+  });
+
+  it('camera-relative input still turns Spidi towards the stick', () => {
+    const sim = new Sim(level());
+    run(sim, 30, makeInput(1, 0));
+    expect(sim.players[0].yaw).toBeCloseTo(-Math.PI / 2, 2);
+    sim.dispose();
+  });
+});
+
+/** Ground speed for a stick deflection (walk up to walkStick, then rising to run). */
+function speedAt(len: number) {
+  const t = DEFAULT_TUNING;
+  return len <= t.walkStick ? (t.walkSpeed * len) / t.walkStick : t.walkSpeed + ((t.runSpeed - t.walkSpeed) * (len - t.walkStick)) / (1 - t.walkStick);
+}
 
 describe('collision', () => {
   it('no tunnelling at maximum fall speed through a 0.2 m floor', () => {
