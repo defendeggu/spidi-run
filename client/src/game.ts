@@ -3,10 +3,11 @@ import { audio } from './audio/audio';
 import { bubbleButton, SOLO_SLOT, slotsFor, type Device } from './input/devices';
 import { input, KEYS, padKindAt, type Controls } from './input/input';
 import { PlayerView } from './playerView';
-import { renderer, renderViewports } from './renderer';
+import { renderer, renderViewports, setRenderScale, targetFps } from './renderer';
 import { LevelView } from './render/levelView';
 import { EntityView } from './render/entities';
 import { HubView } from './render/hub';
+import { RenderScale } from './render/renderScale';
 import { DebugOverlay } from './ui/debug';
 
 export type GameMode = 'adventure' | 'timetrial';
@@ -62,6 +63,8 @@ export class Game {
   sim: Sim;
   readonly view: LevelView;
   readonly players: PlayerView[];
+  /** lowers the resolution while the frame rate is too low */
+  readonly renderScale = new RenderScale(targetFps);
   private acc = 0;
   private raf = 0;
   private last = 0;
@@ -157,6 +160,8 @@ export class Game {
 
   private frame(dt: number) {
     this.debug?.frame(dt);
+    const scale = this.renderScale.frame(dt);
+    if (scale !== null) setRenderScale(scale);
     if (this.paused) {
       this.render(0);
       return;
@@ -303,6 +308,8 @@ export class Game {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    // the menu is drawn at full resolution again
+    setRenderScale(1);
     input.inGame = false;
     input.releasePointer();
     input.pointerTarget = null;

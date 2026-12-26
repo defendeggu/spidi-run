@@ -121,7 +121,7 @@ export class DebugOverlay {
     const goal = sim.guide(0);
     const f = (v: number) => v.toFixed(2).padStart(6);
     this.stats.textContent = [
-      `FPS     ${this.fps}`,
+      `FPS     ${this.fps}  Auflösung ${Math.round(this.game.renderScale.scale * 100)} %`,
       `Tick    ${this.game.sim.tick}`,
       `Zustand ${p.mode} (${p.modeTicks})`,
       `Lenkung ${input.prefs.steering === 'arcade' ? 'Arcade' : 'zur Kamera'}  Blick ${((p.yaw * 180) / Math.PI).toFixed(0)}°`,

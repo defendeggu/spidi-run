@@ -7,6 +7,7 @@ Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.
 ### Neu
 - **Lautstärke** im Hauptmenü und in der Pause: Aus, Leise, Normal, Laut. Die Wahl bleibt gespeichert.
 - Wechselt man den Tab oder die App, pausiert das Spiel von selbst.
+- **Dynamische Auflösung** (aus Spidi Ski): Fällt die Bildrate unter das Ziel (60, bei Grafik *Niedrig* 30 Bilder pro Sekunde), sinkt die Auflösung in Schritten auf bis zu 60 % und steigt wieder, sobald Luft da ist. Menüs und Anzeigen bleiben scharf. Debug-Overlay: aktuelle Auflösung.
 
 ### Behoben
 - Splitscreen: Fällt ein Gamepad kurz aus, behält das andere seinen Platz. Vorher rückte es nach und steuerte die falsche Figur. Das ausgefallene kommt an seinen Platz zurück, ein Ersatz-Gamepad übernimmt den freien (`client/src/input/padSlots.ts`, aus Spidi Ski). Neu verteilt wird im Hauptmenü und unter *Zu zweit*.
