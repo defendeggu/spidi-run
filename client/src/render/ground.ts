@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { blockBounds, BLOCKS, entitiesOf, noise2, TERRAIN_CELL, terrainOf, type LevelDef, type Terrain } from '@spidi/shared';
+import { blockBounds, BLOCKS, buildingPlots, entitiesOf, noise2, TERRAIN_CELL, terrainOf, type LevelDef, type Terrain } from '@spidi/shared';
 import { lowGraphics } from '../renderer';
 import { HILL } from './blockMeshes';
 import { randomizer } from './geometry';
@@ -211,6 +211,7 @@ export function vegetation(level: LevelDef, theme: Theme): THREE.Object3D[] {
   const tufts: Placement[] = [], bloom: Placement[][] = flowers().map(() => []);
   const t = terrainOf(level);
   const blocks = (level.blocks ?? []).map((b) => ({ b, r: blockBounds(b) }));
+  const solid = [...blocks, ...buildingPlots(level).map((r) => ({ r }))];
   const taken = entitiesOf(level, 'spring').map((s) => s.at);
   const plant = (x: number, y: number, z: number, scale: number) => {
     if (taken.some((s) => Math.hypot(s[0] - x, s[2] - z) < 0.8)) return;
@@ -228,7 +229,7 @@ export function vegetation(level: LevelDef, theme: Theme): THREE.Object3D[] {
     for (let i = 0; i < n; i++) {
       const x = r.x0 + rnd() * (r.x1 - r.x0), z = r.z0 + rnd() * (r.z1 - r.z0);
       if (hill && Math.hypot(x - (r.x0 + r.x1) / 2, z - (r.z0 + r.z1) / 2) > (r.x1 - r.x0) / 2 - 0.1) continue;
-      if (blocks.some((o) => o.r !== r && x > o.r.x0 - 0.1 && x < o.r.x1 + 0.1 && z > o.r.z0 - 0.1 && z < o.r.z1 + 0.1 && o.r.y0 < r.y1 + 0.1 && o.r.y1 > r.y1)) continue;
+      if (solid.some((o) => o.r !== r && x > o.r.x0 - 0.1 && x < o.r.x1 + 0.1 && z > o.r.z0 - 0.1 && z < o.r.z1 + 0.1 && o.r.y0 < r.y1 + 0.1 && o.r.y1 > r.y1)) continue;
       // taller towards the rim, short where one runs
       const rim = Math.min(x - r.x0, r.x1 - x, z - r.z0, r.z1 - z);
       if (rim > 1.2 && noise2(x / 2.5, z / 2.5, 33) < -0.1) continue;

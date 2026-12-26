@@ -31,5 +31,6 @@ export const THEMES: Record<ThemeId, Theme> = {
   'meadow-evening': { sky: '#43508f', horizon: '#ffbe8c', fogNear: 60, fogFar: 260, hemiSky: '#b3a3d6', hemiGround: '#6e5a4c', hemi: 1.0, sun: '#ffb066', sunIntensity: 3.2, sunDir: [-20, 12, 9], clouds: 0.55, ambient: 0.7, firs: 0.6 },
   alp: { ...day, sky: '#2b80dc', horizon: '#c9e6f8', fogNear: 60, fogFar: 330, sunDir: [20, 24, 8], clouds: 0.45, firs: 0.5 },
   burg: { ...day, sky: '#3a86d8', horizon: '#ffe3bd', fogNear: 70, fogFar: 330, sun: '#ffdf9e', sunIntensity: 3.3, sunDir: [-17, 22, 15], clouds: 0.48, firs: 0.5 },
+  stadt: { ...day, sky: '#2f86e0', horizon: '#d6e8f2', fogNear: 80, fogFar: 340, sunDir: [15, 26, 14], clouds: 0.5 },
   tobel: { sky: '#3f7fc0', horizon: '#f6dcae', fogNear: 35, fogFar: 230, hemiSky: '#b9d3e8', hemiGround: '#6f7440', hemi: 1.0, sun: '#ffd08a', sunIntensity: 3.3, sunDir: [-20, 19, -7], clouds: 0.4, ambient: 0.65, firs: 0.8 },
 };

@@ -294,7 +294,7 @@ export interface Placement {
 
 const kept = new WeakSet<THREE.BufferGeometry>();
 /** Geometries that outlive a level must not be disposed with it. */
-export const isShared = (g: THREE.BufferGeometry) => kept.has(g);
+export const isShared = (g: THREE.BufferGeometry) => kept.has(g) || g.userData.shared === true;
 
 /** Draws many copies of a model; `spread` splits them into tiles, so only those in view are drawn. */
 export function scatter(parts: Part[], list: Placement[], shadow = true, tile = 40): THREE.InstancedMesh[] {

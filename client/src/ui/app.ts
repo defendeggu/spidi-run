@@ -2,12 +2,12 @@ import { hubFrom, isOpen, levelById, type LevelDef } from '@spidi/shared';
 import { audio } from '../audio/audio';
 import { Game, type GameMode, type PlayerSetup, type RunResult } from '../game';
 import { usableDevices, type Device } from '../input/devices';
-import { gamepads, input } from '../input/input';
+import { input, padPlaces } from '../input/input';
 import { isTouchDevice, TouchControls } from '../input/touch';
 import { Backdrop } from './backdrop';
 import { html, setHtml, type SafeHtml } from './html';
 import { MenuNav } from './menuNav';
-import { showControls, showCoop, showCredits, showFigures, showLeaderboard, showMain, showProfiles, showResults, showWorld } from './menus';
+import { bindSound, showControls, showCoop, showCredits, showFigures, showLeaderboard, showMain, showProfiles, showResults, showWorld, soundToggle } from './menus';
 import { ASSIST_KEY, FIGURE_KEY, savePrefs } from './prefs';
 import { ProfileStore } from './profiles';
 
@@ -44,12 +44,15 @@ export class App {
 
   constructor() {
     this.backdrop = new Backdrop(this.prefs.figure);
+    audio.setVolume(this.prefs.volume);
     const unlock = () => audio.unlock();
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
     this.nav = new MenuNav(this.ui, () => this.screen !== 'game');
     // a gamepad that is plugged in while the players choose their devices
     for (const e of ['gamepadconnected', 'gamepaddisconnected']) window.addEventListener(e, () => this.screen === 'coop' && this.showCoop());
+    // another tab or app in front: pause, otherwise Spidi would run on without a picture
+    document.addEventListener('visibilitychange', () => document.hidden && this.pause());
     this.profiles.onChange = () => {
       this.applyProfile();
       if (this.screen === 'main') this.showMain();
@@ -136,7 +139,7 @@ export class App {
     this.game?.dispose();
     const { stars } = this.profiles.progress;
     const before = stars[level.id] ?? [];
-    const devices = usableDevices(this.devices, gamepads().length);
+    const devices = usableDevices(this.devices, padPlaces().length);
     const players: PlayerSetup[] = (this.coop ? [0, 1] : [0]).map((i) => ({
       figure: this.prefs[FIGURE_KEY[i]], assist: this.prefs[ASSIST_KEY[i]], device: this.coop ? devices[i] : undefined,
       color: i === 0 ? this.profiles.active?.color : undefined,
@@ -202,9 +205,11 @@ export class App {
           ${adventure ? html`<button class="big" data-a="hub">Zum Burghof</button>` : ''}`}
         <button class="big secondary" data-a="controls">Steuerung</button>
         <button class="big secondary" data-a="quit">Hauptmenü</button>
+        ${soundToggle(this)}
       </div>`);
     this.ui.classList.add('dim');
     this.bind({
+      ...bindSound(this),
       resume: () => this.resume(),
       restart: () => {
         g.restart();

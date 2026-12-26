@@ -1,6 +1,7 @@
 import { DECOR_FOOTPRINTS } from '../blockFootprints';
 import { BLOCKS, DECOR, type BlockLook } from '../blocks';
 import { entitiesOf, type BlockPlacement, type LevelDef, type Rot } from '../levelSchema';
+import { buildingBounds, buildingRoofs, buildingShapes } from '../city/buildingShapes';
 import { terrainOf } from './terrain';
 import { quatFromEulerDeg, type Quat, type Vec3 } from '../math';
 
@@ -94,12 +95,16 @@ export function levelShapes(level: LevelDef): StaticShape[] {
       out.push({ kind: 'cylinder', at: centre, halfHeight: (r.y1 - r.y0) / 2, radius: Math.min(r.x1 - r.x0, r.z1 - r.z0) / 2, look: def.look });
     }
   }
+  for (const b of entitiesOf(level, 'building')) out.push(...buildingShapes(b));
   for (const d of entitiesOf(level, 'decor')) {
     if (!DECOR[d.model].solid) continue;
     out.push({ kind: 'box', ...decorBox(d.model, d.at, d.yaw, d.scale), look: 'bark' });
   }
   return out;
 }
+
+/** Plots of the buildings: no grass grows there, nobody walks through. */
+export const buildingPlots = (level: LevelDef): Bounds[] => entitiesOf(level, 'building').map(buildingBounds);
 
 /** slice length of ramps in the surface list (m) */
 const RAMP_SLICE = 0.5;
@@ -135,6 +140,7 @@ export function levelSurfaces(level: LevelDef): Surface[] {
       }
     }
   }
+  for (const b of entitiesOf(level, 'building')) out.push(...buildingRoofs(b));
   for (const d of entitiesOf(level, 'decor')) {
     if (!DECOR[d.model].solid) continue;
     const box = decorBox(d.model, d.at, d.yaw, d.scale);

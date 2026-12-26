@@ -375,3 +375,9 @@ table.keys small { color: var(--muted); }
 /* the light of a portal closes around the picture */
 #hud::after { content: ''; position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle, #fff 0%, #ffe9a8 45%, #ffb01f 100%); }
 #hud.leaving::after { opacity: 1; transition: opacity 0.5s ease-in; }
+
+/* phones held sideways: graphics and sound have to fit below the menu */
+@media (max-height: 480px) {
+  .menu.main .toggle.graphics { margin-top: 0; }
+  .menu.main .toggle.graphics button { padding: 1px 12px; }
+}

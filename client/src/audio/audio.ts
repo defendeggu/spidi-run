@@ -1,3 +1,6 @@
+/** master gain at full volume (0.6, the default, gives the mix of the versions up to 0.7.0) */
+const MASTER = 0.35 / 0.6;
+
 /**
  * Sound effects synthesized live with WebAudio (like Spidi Race): no files, works offline.
  * The context starts on the first user gesture (browser autoplay rules).
@@ -5,14 +8,21 @@
 class Audio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  muted = false;
+  private volume = 0.6;
+
+  /** 0 (off) .. 1; anything else is ignored */
+  setVolume(v: number) {
+    if (!(v >= 0 && v <= 1)) return;
+    this.volume = v;
+    if (this.master) this.master.gain.value = v * MASTER;
+  }
 
   unlock() {
     if (!this.ctx) {
       try {
         this.ctx = new AudioContext();
         this.master = this.ctx.createGain();
-        this.master.gain.value = 0.35;
+        this.master.gain.value = this.volume * MASTER;
         this.master.connect(this.ctx.destination);
       } catch {
         return;
@@ -24,7 +34,7 @@ class Audio {
   /** A tone gliding from f0 to f1 Hz, starting `delay` seconds from now. */
   private tone(f0: number, f1: number, dur: number, type: OscillatorType = 'square', vol = 0.3, delay = 0) {
     const c = this.ctx;
-    if (!c || !this.master || this.muted) return;
+    if (!c || !this.master || !this.volume) return;
     const t = c.currentTime + delay;
     const o = c.createOscillator();
     const g = c.createGain();
@@ -41,7 +51,7 @@ class Audio {
   /** Filtered noise burst (whoosh, thump). */
   private noise(dur: number, freq: number, vol = 0.3, type: BiquadFilterType = 'lowpass') {
     const c = this.ctx;
-    if (!c || !this.master || this.muted) return;
+    if (!c || !this.master || !this.volume) return;
     const t = c.currentTime;
     const buf = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate);
     const d = buf.getChannelData(0);

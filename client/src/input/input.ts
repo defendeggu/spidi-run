@@ -2,6 +2,7 @@ import { BTN } from '@spidi/shared';
 import { loadPrefs } from '../ui/prefs';
 import { SOLO_SLOT, type DeviceSlot } from './devices';
 import { circleToSquare, isPlayStation, readPad, type PadKind, type PadState } from './padMapping';
+import { PadSlots } from './padSlots';
 import type { TouchControls } from './touch';
 
 /** Keyboard layout of player 1 (concept 5.1). Ctrl is left out: Ctrl+W would close the browser tab. */
@@ -203,7 +204,9 @@ class InputManager {
     let pause = this.consume(KEYS.pause);
     let usesPad = false;
 
-    const pad = dev.pad >= 0 ? padState(dev.pad, this.prefs.deadZone) : null;
+    // alone, any gamepad will do; in split screen everybody keeps his own
+    const place = this.slots.length === 1 ? Math.max(0, padPlaces().findIndex((p) => p)) : dev.pad;
+    const pad = place >= 0 ? padState(place, this.prefs.deadZone) : null;
     if (pad) {
       if (pad.moveX || pad.moveY) {
         moveX = pad.moveX;
@@ -218,10 +221,10 @@ class InputManager {
           held |= bit;
           usesPad = true;
         }
-        if (this.consumePad(dev.pad, name)) latch(bit);
+        if (this.consumePad(place, name)) latch(bit);
       }
-      if (this.consumePad(dev.pad, 'camBehind')) camBehind = true;
-      if (this.consumePad(dev.pad, 'pause')) pause = true;
+      if (this.consumePad(place, 'camBehind')) camBehind = true;
+      if (this.consumePad(place, 'pause')) pause = true;
     }
 
     const t = dev.touch ? this.touch : null;
@@ -257,17 +260,27 @@ class InputManager {
   }
 }
 
+let places = new PadSlots();
+
 /**
- * Real gamepads in connection order. Skips sensor-only devices such as the
+ * Real gamepads, each at its fixed place (null: gone at the moment). Skips sensor-only devices such as the
  * "Motion Sensors" node the Linux hid-sony driver creates for PS3/PS4 pads.
  */
-export function gamepads(): Gamepad[] {
+export function padPlaces(): (Gamepad | null)[] {
   const list = navigator.getGamepads?.() ?? [];
-  return list.filter((p): p is Gamepad => !!p && p.connected && p.buttons.length >= 8 && !/motion sensors/i.test(p.id));
+  return places.update(list.filter((p): p is Gamepad => !!p && p.connected && p.buttons.length >= 8 && !/motion sensors/i.test(p.id)));
+}
+
+/** The gamepads that are connected right now. */
+export const gamepads = () => padPlaces().filter((p) => p !== null);
+
+/** Deals the places anew, without gaps (menu: before the players choose their devices). */
+export function dealPads() {
+  places = new PadSlots();
 }
 
 export function padState(slot: number, deadZone = 0.15): PadState | null {
-  const p = gamepads()[slot];
+  const p = padPlaces()[slot];
   return p ? readPad(p, deadZone) : null;
 }
 
@@ -275,6 +288,6 @@ export const input = new InputManager();
 
 /** Layout of the n-th gamepad, or null if none is connected (for showing gamepad instead of keyboard hints). */
 export function padKindAt(slot: number): PadKind | null {
-  const p = gamepads()[slot];
+  const p = padPlaces()[slot];
   return p ? (isPlayStation(p) ? 'playstation' : 'xbox') : null;
 }
