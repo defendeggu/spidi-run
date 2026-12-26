@@ -1,12 +1,13 @@
 import { allBoards, cleanName, countStars, isOpen, LEVELS, MAX_PROFILES, NAME_MAX, PROFILE_COLORS, starsNeeded, STAR_NAMES, WORLDS, type LeaderboardEntry, type LeaderboardSubmission, type Profile } from '@spidi/shared';
 import { formatTime, type GameMode, type RunResult } from '../game';
 import { bubbleButton, cycleDevice, DEVICE_NAMES, usableDevices } from '../input/devices';
-import { gamepads, padKindAt } from '../input/input';
+import { audio } from '../audio/audio';
+import { dealPads, gamepads, padKindAt } from '../input/input';
 import { figureById, FIGURES } from '../render/figures';
 import type { App } from './app';
 import { html, type SafeHtml } from './html';
 import { levelStars } from './hud';
-import { ASSIST_KEY, FIGURE_KEY, type GraphicsLevel } from './prefs';
+import { ASSIST_KEY, FIGURE_KEY, VOLUMES, type GraphicsLevel } from './prefs';
 
 const GRAPHICS: { id: GraphicsLevel; label: string }[] = [
   { id: 'auto', label: 'Auto' },
@@ -14,12 +15,31 @@ const GRAPHICS: { id: GraphicsLevel; label: string }[] = [
   { id: 'low', label: 'Niedrig' },
 ];
 
+/** Volume buttons (main menu and pause); `bindSound` makes them work without drawing the screen again. */
+export function soundToggle(app: App) {
+  return html`<div class="toggle graphics">
+    <span>Ton</span>
+    ${VOLUMES.map((x) => html`<button class="${app.prefs.volume === x.v ? 'sel' : ''}" data-a="vol" data-id="${x.v}">${x.label}</button>`)}
+  </div>`;
+}
+
+export const bindSound = (app: App) => ({
+  vol: (el: HTMLElement) => {
+    app.prefs.volume = Number(el.dataset.id);
+    app.savePrefs();
+    audio.setVolume(app.prefs.volume);
+    audio.menuOk();
+    app.ui.querySelectorAll<HTMLElement>('[data-a="vol"]').forEach((b) => b.classList.toggle('sel', b === el));
+  },
+});
+
 /** what the assist mode does, in one line */
 const ASSIST_HINT = 'Hilfemodus: 6 Herzen, eine Blase rettet aus dem Abgrund, Gegner sind langsamer, ein Pfeil zeigt den Weg.';
 
 export function showMain(app: App) {
   const who = app.profiles.active;
   app.coop = false;
+  dealPads();
   app.backdrop.show();
   app.setScreen('main', html`
     <div class="menu main">
@@ -37,6 +57,7 @@ export function showMain(app: App) {
         <span>Grafik</span>
         ${GRAPHICS.map((g) => html`<button class="${app.prefs.graphics === g.id ? 'sel' : ''}" data-a="gfx" data-id="${g.id}">${g.label}</button>`)}
       </div>
+      ${soundToggle(app)}
       ${app.debug ? html`<div class="notice">Debug-Modus aktiv</div>` : ''}
     </div>
     <div class="version">v${__APP_VERSION__}</div>`);
@@ -49,6 +70,7 @@ export function showMain(app: App) {
     figures: () => app.showFigures(),
     controls: () => app.showControls(),
     credits: () => app.showCredits(),
+    ...bindSound(app),
     gfx: (el) => {
       const g = GRAPHICS.find((x) => x.id === el.dataset.id)?.id ?? 'auto';
       if (g === app.prefs.graphics) return;
@@ -181,6 +203,7 @@ export function showFigures(app: App) {
 /** Two players: figure, device and assist mode for each of them. */
 export function showCoop(app: App) {
   app.coop = true;
+  dealPads();
   const pads = gamepads().length;
   const devices = usableDevices(app.devices, pads);
   const p = app.prefs;

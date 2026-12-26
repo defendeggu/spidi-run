@@ -111,6 +111,9 @@ Allein ist L1 / LB / `Tab` für die Zielerfassung ab Welt 3 reserviert. Stampfen
 Browser-Tab schliessen würde. Im Menü: Steuerkreuz wählt, ✕ / A bestätigt, ○ / B zurück.
 Auf Handy und Tablet erscheinen Touch-Knöpfe (quer halten).
 
+Die Lautstärke lässt sich im Hauptmenü und in der Pause einstellen. Wer den Tab oder die App wechselt, findet das Spiel
+pausiert wieder.
+
 ## Entwicklerhilfen
 
 - `?debug=1` – Debug-Overlay: FPS, Zustand von Spidi, Herzen, Münzen, Gegner, Boss, **Tuning- und Gegner-Regler
