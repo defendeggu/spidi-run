@@ -4,6 +4,26 @@ Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.
 
 ## [Unreleased]
 
+## [0.7.0] – 2026-12-26 · Profile und Burghof
+
+### Neu
+- **Profile** (Hauptmenü → *Wer spielt?*): Jedes Kind hat Name, Farbe, eigene Sterne und Bestzeiten; Figur und Hilfemodus merkt sich das Profil. Anlegen, ändern, löschen. Zu zweit sammelt ihr zusammen in ein Profil.
+- Profile liegen auf dem Server (`data/profiles.json`) und sind auf allen Geräten im Heimnetz gleich. Ohne Verbindung geht alles auf dem Gerät weiter und wird später abgeglichen; zwei Spielstände werden zusammengeführt, Sterne gehen dabei nie verloren.
+- Bisherige Sterne eines Geräts übernimmt das erste neue Profil, das dort angelegt wird.
+- **Burghof**: Das Abenteuer beginnt in einem begehbaren Burghof mit Brunnen, Marktständen, Kletterecke und Schildern zum Üben. Passieren kann dort nichts.
+- **Portale** zu jedem Level: Sie zeigen Name und Sterne, orange = neu, blau = geschafft, Gitter = noch geschlossen. Der Leuchtpfeil im Hilfemodus zeigt auf das nächste offene Portal.
+- **Freischaltung** nach Sternen: 0, 1, 2, 3, 4 für die Levels, 7 für König Wackler. Schon gespielte Levels bleiben offen, die Zeitjagd hat immer alle Levels offen.
+- Sternzähler im Burghof; das Ergebnis meldet neu geöffnete Portale. Pausenmenü: *Zum Burghof*, im Burghof *Levelliste* und *Hilfemodus*.
+- Der Skirennfahrer trägt die Farbe des Profils.
+- Server: `/api/profiles` (GET, PUT, DELETE) mit Prüfung und Begrenzung der Anfragen; Level-Art `hub`, Objekt `portal`, runder Baustein `tower`; Debug-Overlay: Portale. `?view=hub` zeigt den Burghof.
+
+### Geändert
+- „Abenteuer“ führt in den Burghof statt in die Levelauswahl; den Hilfemodus schaltet dort das Pausenmenü um.
+- Ranglisten- und Profildatei werden über den gleichen, ausfallsicheren Speicher geschrieben (`server/src/jsonFile.ts`).
+
+### Unverändert
+- Bewegung und Levels sind gleich geblieben (Referenz-Hash gleich).
+
 ## [0.6.0] – 2026-12-26 · Hilfemodus und Splitscreen
 
 ### Neu

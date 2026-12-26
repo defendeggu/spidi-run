@@ -1,4 +1,5 @@
 import type { LevelDef, WorldId } from '../levelSchema';
+import { HUB } from './hub';
 import { TEST_LEVEL } from './testLevel';
 import W1_L1 from './w1-l1-inselsprung';
 import W1_L2 from './w1-l2-brueckenweg';
@@ -12,11 +13,13 @@ export interface WorldDef {
   id: WorldId;
   name: string;
   levels: LevelDef[];
+  /** stars needed to open each level */
+  need: number[];
 }
 
-export const WORLDS: WorldDef[] = [{ id: 'wiese', name: 'Klötzchen-Wiese', levels: [W1_L4, W1_L1, W1_L5, W1_L2, W1_L3, W1_BOSS] }];
+export const WORLDS: WorldDef[] = [{ id: 'wiese', name: 'Klötzchen-Wiese', levels: [W1_L4, W1_L1, W1_L5, W1_L2, W1_L3, W1_BOSS], need: [0, 1, 2, 3, 4, 7] }];
 
-/** Every level by id, including the grey test level. */
-export const LEVELS: Record<string, LevelDef> = Object.fromEntries([TEST_LEVEL, ...WORLDS.flatMap((w) => w.levels)].map((l) => [l.id, l]));
+/** Every level by id, including the grey test level and the Burghof. */
+export const LEVELS: Record<string, LevelDef> = Object.fromEntries([TEST_LEVEL, HUB, ...WORLDS.flatMap((w) => w.levels)].map((l) => [l.id, l]));
 
 export const levelById = (id: string): LevelDef | undefined => (Object.hasOwn(LEVELS, id) ? LEVELS[id] : undefined);

@@ -19,6 +19,10 @@ export const ramp = (kind: 'grass-ramp' | 'stone-ramp', x0: number, x1: number, 
 export const stump = (x: number, z: number, bottom: number, top: number, diameter = 2): BlockPlacement =>
   ['stump', x - diameter / 2, bottom, z - diameter / 2, 0, { w: diameter, h: top - bottom, d: diameter }];
 
+/** A round stone tower from `bottom` to `top`, centre (x, z). */
+export const tower = (x: number, z: number, bottom: number, top: number, diameter: number): BlockPlacement =>
+  ['tower', x - diameter / 2, bottom, z - diameter / 2, 0, { w: diameter, h: top - bottom, d: diameter }];
+
 /** A cloud platform centred at (x, z) with its top at `top`. */
 export const cloud = (x: number, z: number, top: number, w = 2.5, d = 2.5): BlockPlacement =>
   ['cloud', x - w / 2, top - 0.6, z - d / 2, 0, { w, h: 0.6, d }];

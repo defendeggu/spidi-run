@@ -1,4 +1,4 @@
-import type { LevelDef } from '@spidi/shared';
+import { hubFrom, isOpen, levelById, type LevelDef } from '@spidi/shared';
 import { audio } from '../audio/audio';
 import { Game, type GameMode, type PlayerSetup, type RunResult } from '../game';
 import { usableDevices, type Device } from '../input/devices';
@@ -7,9 +7,18 @@ import { isTouchDevice, TouchControls } from '../input/touch';
 import { Backdrop } from './backdrop';
 import { html, setHtml, type SafeHtml } from './html';
 import { MenuNav } from './menuNav';
-import { showControls, showCoop, showCredits, showFigures, showLeaderboard, showMain, showResults, showWorld } from './menus';
+import { showControls, showCoop, showCredits, showFigures, showLeaderboard, showMain, showProfiles, showResults, showWorld } from './menus';
 import { ASSIST_KEY, FIGURE_KEY, savePrefs } from './prefs';
-import { loadProgress, recordRun } from './progress';
+import { ProfileStore } from './profiles';
+
+/** localStorage, or nothing at all where the browser forbids it */
+function storage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
+  try {
+    return window.localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  }
+}
 
 /**
  * Menu and game orchestration (like Spidi Race). The screens live in menus.ts; they receive the App
@@ -23,6 +32,7 @@ export class App {
   readonly prefs = input.prefs;
   readonly debug = /[?&]debug=1\b/.test(location.search);
   readonly nav: MenuNav;
+  readonly profiles = new ProfileStore(storage());
   game: Game | null = null;
   /** two players in split screen */
   coop = false;
@@ -40,11 +50,41 @@ export class App {
     this.nav = new MenuNav(this.ui, () => this.screen !== 'game');
     // a gamepad that is plugged in while the players choose their devices
     for (const e of ['gamepadconnected', 'gamepaddisconnected']) window.addEventListener(e, () => this.screen === 'coop' && this.showCoop());
+    this.profiles.onChange = () => {
+      this.applyProfile();
+      if (this.screen === 'main') this.showMain();
+      else if (this.screen === 'profiles') this.refreshProfiles();
+    };
+    this.applyProfile();
     this.showMain();
+    void this.profiles.sync();
   }
 
   savePrefs() {
     savePrefs(this.prefs);
+    this.profiles.settings({ figure: this.prefs.figure, assist: this.prefs.assist });
+    this.backdrop.setFigure(this.prefs.figure, this.profiles.active?.color);
+  }
+
+  /** Figure, assist mode and name of the active profile become the settings of player 1. */
+  applyProfile() {
+    const p = this.profiles.active;
+    if (p) {
+      Object.assign(this.prefs, { figure: p.figure, assist: p.assist });
+      savePrefs(this.prefs);
+    }
+    this.backdrop.setFigure(this.prefs.figure, p?.color);
+  }
+
+  selectProfile(id: string) {
+    this.profiles.select(id);
+    this.prefs.name = this.profiles.active?.name ?? this.prefs.name;
+    this.applyProfile();
+  }
+
+  /** Is a level open for the active profile? The debug mode opens everything. */
+  isOpen(levelId: string) {
+    return this.debug || isOpen(levelId, this.profiles.progress.stars);
   }
 
   setScreen(name: string, content: SafeHtml) {
@@ -70,18 +110,38 @@ export class App {
   showFigures() { showFigures(this); }
   showLeaderboard() { showLeaderboard(this); }
   showWorld(mode: GameMode) { showWorld(this, mode); }
+  private refreshProfiles: () => void = () => {};
+  /** "Who plays?"; `then` = what follows the choice, `back` = without one */
+  showProfiles(then = () => this.showMain(), back = () => this.showMain()) {
+    this.refreshProfiles = () => showProfiles(this, then, back);
+    this.refreshProfiles();
+  }
+
+  /** The adventure starts in the Burghof; whoever has no profile yet is asked first. */
+  adventure() {
+    const back = this.coop ? () => this.showCoop() : () => this.showMain();
+    if (this.profiles.active || this.debug) this.enterHub();
+    else this.showProfiles(() => this.enterHub(), back);
+  }
+
+  /** Into the Burghof, in front of the portal of a level when coming back from there. */
+  enterHub(from?: string) {
+    this.startLevel(hubFrom(from));
+  }
 
   // ---------------------------------------------------------------- running a game
 
   startLevel(level: LevelDef, mode: GameMode = 'adventure') {
     this.backdrop.hide();
     this.game?.dispose();
-    const before = loadProgress().stars[level.id] ?? [];
+    const { stars } = this.profiles.progress;
+    const before = stars[level.id] ?? [];
     const devices = usableDevices(this.devices, gamepads().length);
     const players: PlayerSetup[] = (this.coop ? [0, 1] : [0]).map((i) => ({
       figure: this.prefs[FIGURE_KEY[i]], assist: this.prefs[ASSIST_KEY[i]], device: this.coop ? devices[i] : undefined,
+      color: i === 0 ? this.profiles.active?.color : undefined,
     }));
-    const game = new Game(this.hudLayer, { level, debug: this.debug, mode, before, players });
+    const game = new Game(this.hudLayer, { level, debug: this.debug, mode, before, stars, players });
     this.game = game;
     this.ui.className = 'hidden';
     this.ui.innerHTML = '';
@@ -107,14 +167,18 @@ export class App {
     }
     game.onPause = () => this.pause();
     game.onFinish = (r) => this.finished(r);
+    game.onPortal = (id) => {
+      const to = levelById(id);
+      if (to) this.startLevel(to);
+    };
     game.start();
   }
 
   private finished(r: RunResult) {
     input.releasePointer();
-    const before = loadProgress().stars[r.level.id] ?? [];
+    const before = this.profiles.progress.stars;
     // times of the assist mode have their own ranking and are no personal best
-    recordRun(r.level.id, r.stars, r.assist ? null : r.timeMs);
+    this.profiles.record({ stars: { [r.level.id]: r.stars }, best: r.assist ? {} : { [r.level.id]: r.timeMs } });
     showResults(this, r, before);
     this.ui.classList.add('dim');
   }
@@ -124,11 +188,18 @@ export class App {
     if (!g || this.screen !== 'game') return;
     g.paused = true;
     input.releasePointer();
+    const hub = g.opts.level.kind === 'hub';
+    const adventure = g.opts.mode === 'adventure';
+    const assist = (i: number) => this.prefs[ASSIST_KEY[i]];
     this.setScreen('pause', html`
       <div class="menu panel overlay">
         <h2>Pause</h2>
         <button class="big" data-a="resume">Weiter</button>
-        <button class="big" data-a="restart">Neustart</button>
+        ${hub ? html`
+          <button class="big" data-a="levels">Levelliste</button>
+          ${g.players.map((_, i) => html`<button class="big secondary" data-a="assist" data-id="${i}">Hilfemodus${this.coop ? ` Spieler ${i + 1}` : ''}: ${assist(i) ? 'an' : 'aus'}</button>`)}` : html`
+          <button class="big" data-a="restart">Neustart</button>
+          ${adventure ? html`<button class="big" data-a="hub">Zum Burghof</button>` : ''}`}
         <button class="big secondary" data-a="controls">Steuerung</button>
         <button class="big secondary" data-a="quit">Hauptmenü</button>
       </div>`);
@@ -140,6 +211,18 @@ export class App {
         this.resume();
       },
       controls: () => showControls(this, () => this.pauseAgain()),
+      hub: () => this.enterHub(g.opts.level.id),
+      levels: () => {
+        showWorld(this, 'adventure', () => this.pauseAgain());
+        this.ui.classList.add('dim');
+      },
+      assist: (el) => {
+        const i = el.dataset.id === '1' ? 1 : 0;
+        const on = (this.prefs[ASSIST_KEY[i]] = !assist(i));
+        this.savePrefs();
+        g.setAssist(i, on);
+        this.pauseAgain();
+      },
       quit: () => this.quitGame(),
     });
   }

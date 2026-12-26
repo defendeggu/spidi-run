@@ -366,8 +366,9 @@ export function blobTexture(): THREE.Texture {
 }
 
 /** A sign board with text (wrapped, as large as it fits), carved into wood. */
-export function signTexture(text: string): THREE.Texture {
-  return canvasTexture(`sign:${text}`, 1024, 512, (g) => {
+/** A wooden board with text; `size` = largest font size, a line break in the text is kept. */
+export function signTexture(text: string, size = 104): THREE.Texture {
+  return canvasTexture(`sign:${size}:${text}`, 1024, 512, (g) => {
     const rnd = random(text.length + 3);
     g.fillStyle = '#d9ae74';
     g.fillRect(0, 0, 1024, 512);
@@ -387,17 +388,20 @@ export function signTexture(text: string): THREE.Texture {
     const wrap = (px: number) => {
       g.font = `bold ${px}px Verdana, Arial, sans-serif`;
       const lines: string[] = [];
-      let line = '';
-      for (const w of text.split(' ')) {
-        const next = line ? `${line} ${w}` : w;
-        if (g.measureText(next).width > 930 && line) {
-          lines.push(line);
-          line = w;
-        } else line = next;
+      for (const part of text.split('\n')) {
+        let line = '';
+        for (const w of part.split(' ')) {
+          const next = line ? `${line} ${w}` : w;
+          if (g.measureText(next).width > 930 && line) {
+            lines.push(line);
+            line = w;
+          } else line = next;
+        }
+        lines.push(line);
       }
-      return [...lines, line];
+      return lines;
     };
-    let px = 104;
+    let px = size;
     while (px > 40 && (wrap(px).length * px * 1.22 > 440 || wrap(px).some((l) => g.measureText(l).width > 930))) px -= 4;
     const lines = wrap(px);
     lines.forEach((l, i) => {

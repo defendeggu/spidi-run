@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { coinPositions, levelById, levelSurfaces, LEVELS, Sim, type LevelDef, type Vec3 } from '@spidi/shared';
 import { EntityView } from '../render/entities';
 import { LevelView } from '../render/levelView';
+import { HubView } from '../render/hub';
 import { figureById } from '../render/figures';
 import type { Figure } from '../render/figures/motion';
 import { renderViewports } from '../renderer';
@@ -20,6 +21,7 @@ export class Backdrop {
   private view: LevelView | null = null;
   private entities: EntityView | null = null;
   private sim: Sim | null = null;
+  private hub: HubView | null = null;
   private spidi: Figure | null = null;
   private raf = 0;
   private last = 0;
@@ -30,18 +32,24 @@ export class Backdrop {
   /** seconds since a figure was chosen: it cheers for a moment */
   private chosen = Infinity;
 
+  /** colour of the profile */
+  private color?: string;
+
   constructor(private figure: string) {}
 
   /** Puts another figure on the meadow behind the menu. */
-  setFigure(id: string) {
+  setFigure(id: string, color?: string) {
+    if (this.spidi && id === this.figure && color === this.color) return;
     if (this.spidi && id !== this.figure) this.chosen = 0;
     this.figure = id;
-    if (!this.view) return;
+    this.color = color;
+    // nobody stands in the picture of ?view=
+    if (!this.view || this.focus || viewLevel()) return;
     if (this.spidi) {
       this.view.scene.remove(this.spidi.group);
       this.spidi.dispose();
     }
-    this.spidi = figureById(id).make();
+    this.spidi = figureById(id).make(0, color);
     this.view.scene.add(this.spidi.group);
   }
 
@@ -54,8 +62,13 @@ export class Backdrop {
       this.sim = new Sim(level);
       this.entities = new EntityView(this.sim);
       this.view.scene.add(this.entities.group);
+      if (level.kind === 'hub') {
+        this.sim.setPortals((to) => ({ open: to !== 'w1-boss', done: to === 'w1-l4' }));
+        this.hub = new HubView(this.sim, {});
+        this.view.scene.add(this.hub.group);
+      }
       if (!viewed) {
-        this.setFigure(this.figure);
+        this.setFigure(this.figure, this.color);
       } else {
         document.getElementById('ui')!.style.display = 'none';
         this.focus = viewTarget(level);
@@ -102,6 +115,7 @@ export class Backdrop {
       });
     }
     this.entities?.update(dt);
+    this.hub?.update(dt);
     this.view.update(this.time, this.focus ?? { x: sx, y: sy, z: sz });
     renderViewports(this.view.scene, [{ camera: this.camera, rect: [0, 0, 1, 1] }]);
   }

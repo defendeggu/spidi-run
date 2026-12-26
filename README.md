@@ -6,9 +6,14 @@ Touch, Docker und permanente Rangliste. Gameplay im Geist von *Super Mario 64* m
 
 ![Hauptmenü](docs/menu.jpg)
 
-## Stand: Version 0.6.0
+## Stand: Version 0.7.0
 
 **Welt 1 „Klötzchen-Wiese“** ist spielbar: fünf Levels und der Boss.
+
+Das Abenteuer beginnt im **Burghof**: Jedes Level hat dort ein Portal, das sich mit genug Sternen öffnet
+(0, 1, 2, 3, 4 und 7 für den Boss). Schilder und eine Kletterecke laden zum Üben ein.
+
+![Burghof](docs/burghof.jpg)
 
 | Level | Inhalt |
 | --- | --- |
@@ -38,7 +43,11 @@ wählt Figur, Gamepad oder Tastaturhälfte. Wer zurückbleibt, fliegt auf Knopfd
 
 ![Zu zweit im Inselsprung](docs/splitscreen.jpg)
 
-**Hilfemodus** (Levelauswahl, zu zweit pro Spieler): 6 Herzen, eine Blase rettet aus dem Abgrund, Gegner sind
+**Profile** (Hauptmenü → *Wer spielt?*): Jedes Kind hat eigene Sterne, Bestzeiten, Farbe und Figur, auf allen
+Geräten im Heimnetz gleich. Gespeichert wird auf dem Server in `data/profiles.json`; ist er nicht erreichbar, geht es
+auf dem Gerät weiter und wird später abgeglichen. Es gibt kein Passwort: Wer im Netz ist, kann jedes Profil wählen.
+
+**Hilfemodus** (Pausenmenü im Burghof, Zeitjagd; zu zweit pro Spieler): 6 Herzen, eine Blase rettet aus dem Abgrund, Gegner sind
 langsamer, ein Leuchtpfeil zeigt den Weg. Zeiten kommen in eine eigene Rangliste.
 
 **Bewegungen**: Laufen und Rennen (analog), Sprung (kurz = niedrig, halten = hoch), Doppel- und Dreifachsprung
@@ -105,8 +114,8 @@ Auf Handy und Tablet erscheinen Touch-Knöpfe (quer halten).
 ## Entwicklerhilfen
 
 - `?debug=1` – Debug-Overlay: FPS, Zustand von Spidi, Herzen, Münzen, Gegner, Boss, **Tuning- und Gegner-Regler
-  live**, Kollisionsformen, Freiflug-Kamera (`F1`), „Unverwundbar“, „Zum nächsten Stern“. In der Levelauswahl
-  erscheint zusätzlich das Testgelände. „Als JSON kopieren“ liefert die Werte für `shared/src/player/tuning.ts`.
+  live**, Kollisionsformen, Freiflug-Kamera (`F1`), „Unverwundbar“, „Zum nächsten Stern“. Alle Portale
+  sind offen, in der Levelliste erscheint zusätzlich das Testgelände. „Als JSON kopieren“ liefert die Werte für `shared/src/player/tuning.ts`.
 - `?view=w1-l1` – die Kamera umkreist ein Level; `?view=w1-l1@star:secret` kreist über einem Objekt
   (`@redcoin:3`, `@enemy:0`, `@checkpoint:1` …), `?view=w1-l1@x,y,z` über einem Punkt.
 - `npm run assets` – holt die Kenney-Modelle nach `client/public/cc0/` und misst sie aus
@@ -127,13 +136,13 @@ der Weg ändert).
 ```
 shared/src/   Spiellogik ohne DOM: sim/ (60-Hz-Simulation, Sammeln, Kampf), physics/ (Rapier-Kapselung),
               player/ (Zustandsmaschine, tuning.ts, Eingaben), enemies/ (Gegner, Boss),
-              levels/ (Welt 1, Testgelände, Validierung, Erreichbarkeit), levelSchema.ts, blocks.ts, leaderboard.ts
+              levels/ (Burghof, Welt 1, Testgelände, Validierung, Erreichbarkeit), levelSchema.ts, blocks.ts, leaderboard.ts, progress.ts (Profile, Freischaltung)
 client/src/   camera/ (Verfolgerkamera), input/ (Gamepad, Tastatur/Maus, Touch), render/ (Level, Gelände,
-              Himmel, Objekte, Gegner, figures/ = Spielfiguren, skier/ = Skirennfahrer), ui/ (Menüs, HUD, Debug-Overlay, html.ts), audio/,
+              Himmel, Objekte, Gegner, figures/ = Spielfiguren, skier/ = Skirennfahrer), ui/ (Menüs, Profile, HUD, Debug-Overlay, html.ts), audio/,
               game.ts (Spielschleife), playerView.ts (Figur, Kamera und HUD eines Spielers)
 client/public/cc0/   Kenney-Modelle (CC0): Vorlage für die Kollisionsformen der Deko, nicht mehr angezeigt
 scripts/      fetch-assets.mjs, footprints.mjs
-server/src/   app.ts (HTTP, Statik, CSP, Rangliste), leaderboard.ts
+server/src/   app.ts (HTTP, Statik, CSP, Rangliste, Profile), leaderboard.ts, profiles.ts, jsonFile.ts (sicheres Speichern)
 ```
 
 Die Simulation ist deterministisch (Rapier-Determinismus-Build, quantisierte Eingaben): gleiche Eingaben

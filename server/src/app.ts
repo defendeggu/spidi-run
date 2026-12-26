@@ -5,6 +5,7 @@ import { createGzip } from 'node:zlib';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { RankedCatalogue } from '@spidi/shared';
 import { Leaderboard } from './leaderboard';
+import { Profiles } from './profiles';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -33,6 +34,10 @@ const SECURITY_HEADERS = {
 
 /** POSTs to the leaderboard per IP and minute. */
 const POSTS_PER_MINUTE = 10;
+/** Changes of profiles per IP and minute (saved after every level, several children behind one address). */
+const SAVES_PER_MINUTE = 120;
+/** largest request body (characters) */
+const MAX_BODY = 16 * 1024;
 
 export interface AppOptions {
   staticDir: string;
@@ -42,19 +47,20 @@ export interface AppOptions {
 }
 
 /**
- * HTTP server (static client, leaderboard API); not yet listening. The WebSocket lobby of Spidi Race
+ * HTTP server (static client, leaderboard and profile API); not yet listening. The WebSocket lobby of Spidi Race
  * joins in milestone M6 (network).
  */
 export function createApp({ staticDir, dataDir, ranked }: AppOptions) {
   const leaderboard = new Leaderboard(join(dataDir, 'leaderboard.json'), ranked);
+  const profiles = new Profiles(join(dataDir, 'profiles.json'));
   const posts = new Map<string, { count: number; reset: number }>();
 
   function json(res: ServerResponse, status: number, body: unknown) {
     res.writeHead(status, { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(body));
   }
 
-  function rateLimited(req: IncomingMessage) {
-    const ip = req.socket.remoteAddress ?? '?';
+  function rateLimited(req: IncomingMessage, kind: string, limit: number) {
+    const ip = `${kind} ${req.socket.remoteAddress ?? '?'}`;
     const now = Date.now();
     let e = posts.get(ip);
     if (!e || e.reset < now) {
@@ -63,7 +69,55 @@ export function createApp({ staticDir, dataDir, ranked }: AppOptions) {
       // forget old addresses now and then
       if (posts.size > 1000) for (const [k, v] of posts) if (v.reset < now) posts.delete(k);
     }
-    return ++e.count > POSTS_PER_MINUTE;
+    return ++e.count > limit;
+  }
+
+  /** Reads a JSON body; answers itself if it is too large or broken. */
+  function readJson(req: IncomingMessage, res: ServerResponse, done: (data: unknown) => void) {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > MAX_BODY) req.destroy();
+    });
+    req.on('end', () => {
+      let data: unknown;
+      try {
+        data = JSON.parse(body);
+      } catch {
+        json(res, 400, { error: 'invalid json' });
+        return;
+      }
+      done(data);
+    });
+  }
+
+  /** GET /api/profiles – GET, PUT (create or merge), DELETE /api/profiles/:id */
+  function profilesApi(req: IncomingMessage, res: ServerResponse, id: string) {
+    if (req.method === 'GET') {
+      if (!id) {
+        json(res, 200, { profiles: profiles.list(), deleted: profiles.gone });
+        return;
+      }
+      const p = profiles.get(id);
+      json(res, p ? 200 : 404, p ?? { error: 'not found' });
+      return;
+    }
+    if (!id || (req.method !== 'PUT' && req.method !== 'DELETE')) {
+      json(res, 405, { error: 'method not allowed' });
+      return;
+    }
+    if (rateLimited(req, 'profiles', SAVES_PER_MINUTE)) {
+      json(res, 429, { error: 'too many requests' });
+      return;
+    }
+    if (req.method === 'DELETE') {
+      json(res, profiles.delete(id) ? 200 : 404, {});
+      return;
+    }
+    readJson(req, res, (data) => {
+      const r = profiles.put(id, data);
+      json(res, r.status, r.status === 200 ? r.profile : { error: 'rejected' });
+    });
   }
 
   /** GET /api/leaderboard[?board=id] – POST /api/leaderboard { entries: LeaderboardSubmission[] } */
@@ -77,23 +131,14 @@ export function createApp({ staticDir, dataDir, ranked }: AppOptions) {
       json(res, 405, { error: 'method not allowed' });
       return;
     }
-    if (rateLimited(req)) {
+    if (rateLimited(req, 'leaderboard', POSTS_PER_MINUTE)) {
       json(res, 429, { error: 'too many requests' });
       return;
     }
-    let body = '';
-    req.on('data', (chunk) => {
-      body += chunk;
-      if (body.length > 16 * 1024) req.destroy();
-    });
-    req.on('end', () => {
-      try {
-        const data = JSON.parse(body);
-        const entries = Array.isArray(data?.entries) ? data.entries.slice(0, 2) : [];
-        json(res, 200, { ranks: leaderboard.add(entries) });
-      } catch {
-        json(res, 400, { error: 'invalid json' });
-      }
+    readJson(req, res, (data) => {
+      const list = (data as { entries?: unknown } | null)?.entries;
+      const entries = Array.isArray(list) ? list.slice(0, 2) : [];
+      json(res, 200, { ranks: leaderboard.add(entries) });
     });
   }
 
@@ -151,6 +196,10 @@ export function createApp({ staticDir, dataDir, ranked }: AppOptions) {
       leaderboardApi(req, res, url);
       return;
     }
+    if (pathname === '/api/profiles' || pathname.startsWith('/api/profiles/')) {
+      profilesApi(req, res, pathname.slice('/api/profiles/'.length));
+      return;
+    }
     if (url.pathname === '/health') {
       res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
       return;
@@ -158,5 +207,5 @@ export function createApp({ staticDir, dataDir, ranked }: AppOptions) {
     serveStatic(req, res, pathname);
   });
 
-  return { server, leaderboard };
+  return { server, leaderboard, profiles };
 }

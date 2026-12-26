@@ -84,6 +84,9 @@ export function validateLevel(level: LevelDef): string[] {
     if (stars.includes('goal')) err('ein Bosslevel endet mit dem Bossstern, nicht mit „goal“');
   }
 
+  const portals = entitiesOf(level, 'portal');
+  if ((level.kind === 'hub') !== portals.length > 0) err('Portale gehören in den Burghof, und nur dorthin');
+
   // ---- spawn and abyss
   // unknown blocks and models are reported above; the geometry is built without them
   const known = { ...level, blocks: (level.blocks ?? []).filter((b) => isBlockKind(b[0])), entities: all.filter((e) => e.type !== 'decor' || isDecorModel(e.model)) };

@@ -19,3 +19,6 @@ export * from './levels/testLevel';
 export * from './sim/sim';
 export * from './protocol';
 export * from './leaderboard';
+export * from './levels/hub';
+export * from './levels/portal';
+export * from './progress';
