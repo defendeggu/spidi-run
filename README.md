@@ -4,8 +4,6 @@
 im gleichen Stil und mit der gleichen Technik: Three.js, TypeScript, Rapier-Physik, Gamepad (PlayStation & Xbox),
 Touch, Docker und permanente Rangliste. Gameplay im Geist von *Super Mario 64* mit Elementen aus *Zelda*.
 
-Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md).
-
 ![Hauptmenü](docs/menu.jpg)
 
 ## Stand: Version 0.5.0

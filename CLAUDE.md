@@ -2,7 +2,8 @@
 
 ## Projekt
 3D-Jump-'n'-Run im Browser (Three.js, TypeScript, Vite, Rapier, Node). Schwesterprojekt von
-Spidi Race (github.com/defendeggu/spidi-race) – gleicher Stil, gleiche Struktur. Konzept: docs/KONZEPT.md.
+Spidi Race (github.com/defendeggu/spidi-race) – gleicher Stil, gleiche Struktur. Konzept und
+Roadmap: docs/KONZEPT.md, offene Punkte: docs/OFFENE-PUNKTE.md – beide nur lokal (gitignored), nie committen.
 
 ## Befehle
 - npm run dev        # Client :5173 + Server :8091

@@ -26,3 +26,7 @@ desktop.ini
 # Test-Coverage / Caches
 coverage/
 *.tsbuildinfo
+
+# Konzept und offene Aufgaben: nur lokal
+docs/KONZEPT.md
+docs/OFFENE-PUNKTE.md
