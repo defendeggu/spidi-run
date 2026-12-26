@@ -31,12 +31,15 @@ export interface Viewport {
   camera: THREE.PerspectiveCamera;
   /** fractions of the canvas: x, y (from top), w, h */
   rect: [number, number, number, number];
+  /** called right before this view is drawn (sky and shadows around its player) */
+  prepare?(): void;
 }
 
 export function renderViewports(scene: THREE.Scene, views: Viewport[]) {
   const size = renderer.getSize(new THREE.Vector2());
   renderer.setScissorTest(true);
   for (const v of views) {
+    v.prepare?.();
     const [fx, fy, fw, fh] = v.rect;
     const x = fx * size.x, w = fw * size.x, h = fh * size.y;
     const y = size.y - (fy * size.y + h);

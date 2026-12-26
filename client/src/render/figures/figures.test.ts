@@ -9,7 +9,7 @@ const base: SpidiPose = { mode: 'idle', modeTicks: 0, speed: 0, vy: 0, grounded:
 const MODES: [PlayerMode, Partial<SpidiPose>][] = [
   ['idle', {}], ['run', { speed: 8 }], ['run', { speed: 4, reverse: true }], ['jump', { vy: 8, grounded: false, chain: 3 }], ['fall', { vy: -9, grounded: false }],
   ['roll', { speed: 10 }], ['dive', { vy: -3, grounded: false }], ['groundPound', { grounded: false }], ['poundLand', {}], ['hurt', { grounded: false }],
-  ['idle', { attackTicks: 6, attackLen: 16 }], ['idle', { spinTicks: 9 }], ['idle', { shield: true }], ['idle', { cheer: true }],
+  ['idle', { attackTicks: 6, attackLen: 16 }], ['idle', { spinTicks: 9 }], ['idle', { shield: true }], ['idle', { cheer: true }], ['bubble', { grounded: false }],
 ];
 
 /** bounds of everything that is visible */

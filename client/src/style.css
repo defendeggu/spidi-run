@@ -191,7 +191,7 @@ kbd { background: #eee; color: #111; border-radius: 3px; padding: 1px 6px; font-
 /* ------------------------------------------------------------ HUD */
 
 .hud-view { position: absolute; left: 0; right: 0; overflow: hidden; }
-.hud-view + .hud-view { border-top: 3px solid #000; }
+.hud-view + .hud-view { box-shadow: 0 3px 0 #000 inset; }
 .hud { position: absolute; inset: 0; font-family: var(--race); font-style: italic; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.8); }
 .hud-tl { position: absolute; left: 18px; top: 12px; }
 .hud-pos { font-size: 54px; line-height: 1; color: var(--gold); }
@@ -343,3 +343,16 @@ table.keys small { color: var(--muted); }
 .results-panel .result-time small { font-size: 20px; }
 .submit-row { display: flex; gap: 8px; margin-top: 8px; }
 .submit-row input { flex: 1; font: inherit; padding: 6px 8px; background: #16205a; color: #fff; border: 1px solid var(--line); border-radius: 4px; }
+
+/* ------------------------------------------------------------ split screen */
+.pick-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pick-row button { padding: 6px 12px; }
+.pick-row span { text-align: center; font-weight: bold; }
+.pick-row small { display: block; color: var(--muted); font-weight: normal; }
+.hud.compact .hud-level { display: none; }
+.hud.compact .hud-coins { font-size: 20px; }
+.hud.compact .hud-time { font-size: 22px; }
+.hud.compact .hud-stars .star { font-size: 26px; }
+.hud.compact .hud-msg { font-size: 24px; top: 24%; }
+.run-hud .hud-hint.strong { font-size: 15px; font-weight: bold; opacity: 1; color: var(--gold); }
+.split-pause { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); color: #fff; pointer-events: auto; z-index: 6; }

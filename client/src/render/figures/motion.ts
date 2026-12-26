@@ -91,10 +91,12 @@ export class Motion {
     if (s.mode === 'jump' && s.chain === 3) pitch = -Math.min(1, ticks / 40) * Math.PI * 2; // salto
     if (s.mode === 'roll') pitch = -Math.min(1, ticks / s.rollTicks) * Math.PI * 2;
     if (s.mode === 'dive') pitch = -Math.PI * THREE.MathUtils.clamp(0.44 - s.vy * 0.025, 0.36, 0.6);
+    // sways in the bubble
+    const sway = s.mode === 'bubble' ? Math.sin(this.time * 2.6) * 0.3 : 0;
     if (s.mode === 'groundPound') this.spin += dt * 30 * (ticks < 12 ? 1 : 0); // spin while hanging in the air, then drop
     else if (s.spinTicks) this.spin += dt * 26;
     else this.spin = 0;
-    this.pivot.rotation.set(pitch, this.spin, this.lean);
+    this.pivot.rotation.set(pitch + sway * 0.6, this.spin, this.lean + sway);
   }
 }
 

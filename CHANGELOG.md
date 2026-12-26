@@ -4,6 +4,25 @@ Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.
 
 ## [Unreleased]
 
+## [0.6.0] – 2026-12-26 · Hilfemodus und Splitscreen
+
+### Neu
+- **Zu zweit** (Hauptmenü): Abenteuer oder Zeitjagd auf geteiltem Bildschirm. Beide spielen im gleichen Level, Münzen, Sterne und Checkpoints zählen gemeinsam, Herzen hat jeder selbst.
+- Pro Spieler wählbar: Figur, Eingabegerät (Gamepad 1/2, linke oder rechte Tastaturhälfte) und Hilfemodus.
+- **Blase zum anderen** (L1 / LB / `Tab`, rechts an der Tastatur `Rücktaste`): Wer zurückbleibt, fliegt zum sicheren Boden beim Partner. Bei grossem Abstand erscheint ein Hinweis.
+- Zweite Tastaturbelegung mit Pfeiltasten oder Ziffernblock, siehe *Steuerung*.
+- **Hilfemodus** pro Spieler: 6 Herzen, eine Blase rettet ohne Herzverlust aus dem Abgrund, Gegner und Boss sind auf 60 % verlangsamt, ein Leuchtpfeil zeigt den Weg zum Ziel oder Boss.
+- Rangliste: Zeiten im Hilfemodus gehen in die Wertung „Hilfemodus“ des Levels (nicht für Bosse), Zeiten zu zweit erscheinen mit Modus „Splitscreen“. Im Hilfemodus gibt es keine Medaille und keine persönliche Bestzeit, Sterne zählen normal.
+- Wegsuche `RouteMap` (`shared/src/levels/route.ts`) auf den Flächen des Erreichbarkeitstests, bevorzugt einfache Wege.
+- Werte `assistMaxHealth`, `assistEnemyPace`, `bubble…` in `tuning.ts`; Debug-Overlay: Hilfemodus pro Spieler, Blase, Pfeilziel, Zustand von Spieler 2.
+- Tests für Hilfemodus, Blase, Koop, Wegsuche und Geräte. Ein Bot, der nur dem Pfeil folgt und bei Hindernissen springt, beendet den Alpweg.
+
+### Geändert
+- `game.ts` aufgeteilt: Figur, Kamera, HUD und Töne eines Spielers liegen in `playerView.ts`.
+
+### Unverändert
+- Allein ohne Hilfemodus verhält sich die Simulation wie bisher (Referenz-Hash gleich).
+
 ## [0.5.0] – 2026-12-26 · Wege, Figuren und neue Grafik
 
 ### Neu

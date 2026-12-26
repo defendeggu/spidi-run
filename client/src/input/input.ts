@@ -1,5 +1,6 @@
 import { BTN } from '@spidi/shared';
 import { loadPrefs } from '../ui/prefs';
+import { SOLO_SLOT, type DeviceSlot } from './devices';
 import { circleToSquare, isPlayStation, readPad, type PadKind, type PadState } from './padMapping';
 import type { TouchControls } from './touch';
 
@@ -24,7 +25,32 @@ export const KEYS = {
   map: ['KeyM'],
 };
 
-const BLOCKED = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab', 'F1']);
+type KeyMap = Record<keyof typeof KEYS, string[]>;
+
+/** Two players on one keyboard: the left half, and the arrow keys with everything around them (or the number pad). */
+export const KEYS_LEFT: KeyMap = { ...KEYS, up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], roll: ['ShiftLeft'], camLeft: [], camRight: [], camUp: [], camDown: [] };
+export const KEYS_RIGHT: KeyMap = {
+  up: ['ArrowUp'],
+  down: ['ArrowDown'],
+  left: ['ArrowLeft'],
+  right: ['ArrowRight'],
+  camLeft: [],
+  camRight: [],
+  camUp: [],
+  camDown: [],
+  jump: ['Enter', 'Numpad0'],
+  attack: ['Comma', 'Numpad1'],
+  roll: ['ShiftRight', 'Numpad3'],
+  item: ['Period', 'Numpad5'],
+  stomp: ['Slash', 'Numpad2'],
+  lock: ['Backspace', 'NumpadEnter'],
+  camBehind: ['KeyO', 'Numpad4'],
+  pause: [],
+  map: [],
+};
+const KEYMAPS = { solo: KEYS as KeyMap, left: KEYS_LEFT, right: KEYS_RIGHT };
+
+const BLOCKED = new Set([...Object.values(KEYS_RIGHT).flat().filter((c) => !c.startsWith('Shift')), 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab', 'F1']);
 
 /** What a player does in one frame: stick, camera rotation (radians) and buttons. */
 export interface Controls {
@@ -57,7 +83,9 @@ class InputManager {
   private mouseButtons = 0;
   private padHeld = new Set<string>();
   /** buttons pressed since the last simulation tick (taps shorter than a tick count too) */
-  private latched = 0;
+  private latched: number[] = [];
+  /** devices of the players */
+  private slots: readonly DeviceSlot[] = [SOLO_SLOT];
   readonly prefs = loadPrefs();
   /** on-screen controls on phones and tablets */
   touch: TouchControls | null = null;
@@ -107,12 +135,18 @@ class InputManager {
     if (this.pointerLocked()) document.exitPointerLock();
   }
 
-  isDown(codes: string[]) {
+  /** Deals out the devices for a game. */
+  setSlots(slots: readonly DeviceSlot[]) {
+    this.slots = slots;
+    this.clearPressed();
+  }
+
+  isDown(codes: readonly string[]) {
     return codes.some((c) => this.down.has(c));
   }
 
   /** True once per key press. */
-  consume(codes: string[]) {
+  consume(codes: readonly string[]) {
     let hit = false;
     for (const c of codes) if (this.pressed.delete(c)) hit = true;
     return hit;
@@ -120,7 +154,7 @@ class InputManager {
 
   clearPressed() {
     this.pressed.clear();
-    this.latched = 0;
+    this.latched = [];
     this.mouseDX = this.mouseDY = 0;
   }
 
@@ -135,23 +169,28 @@ class InputManager {
     return now && !was;
   }
 
-  /** Reads all devices of player `slot` for a frame of `dt` seconds. */
-  controls(slot: number, dt: number): Controls {
-    const k = (codes: string[]) => (this.isDown(codes) ? 1 : 0);
-    const kb = slot === 0;
-    let moveX = kb ? k(KEYS.right) - k(KEYS.left) : 0;
-    let moveY = kb ? k(KEYS.up) - k(KEYS.down) : 0;
+  /** Reads all devices of a player for a frame of `dt` seconds. */
+  controls(player: number, dt: number): Controls {
+    const dev = this.slots[player];
+    const maps = dev.keys.map((n) => KEYMAPS[n]);
+    const codes = (name: keyof KeyMap) => maps.flatMap((m) => m[name]);
+    const k = (name: keyof KeyMap) => (this.isDown(codes(name)) ? 1 : 0);
+    const latch = (bits: number) => (this.latched[player] = (this.latched[player] ?? 0) | bits);
+    let moveX = k('right') - k('left');
+    let moveY = k('up') - k('down');
     const speed = this.prefs.camSpeed;
     const inv = this.prefs.invertY ? -1 : 1;
-    let camX = kb ? (k(KEYS.camRight) - k(KEYS.camLeft)) * CAM_YAW_SPEED * speed * dt : 0;
-    let camY = kb ? (k(KEYS.camUp) - k(KEYS.camDown)) * CAM_PITCH_SPEED * speed * dt * inv : 0;
+    let camX = (k('camRight') - k('camLeft')) * CAM_YAW_SPEED * speed * dt;
+    let camY = (k('camUp') - k('camDown')) * CAM_PITCH_SPEED * speed * dt * inv;
     let held = 0;
-    if (kb) {
-      const bits: [keyof typeof KEYS, number][] = [['jump', BTN.jump], ['attack', BTN.attack], ['roll', BTN.roll], ['item', BTN.item], ['stomp', BTN.stomp], ['lock', BTN.lock]];
+    if (maps.length) {
+      const bits: [keyof KeyMap, number][] = [['jump', BTN.jump], ['attack', BTN.attack], ['roll', BTN.roll], ['item', BTN.item], ['stomp', BTN.stomp], ['lock', BTN.lock]];
       for (const [name, bit] of bits) {
-        if (this.isDown(KEYS[name])) held |= bit;
-        if (this.consume(KEYS[name])) this.latched |= bit;
+        if (this.isDown(codes(name))) held |= bit;
+        if (this.consume(codes(name))) latch(bit);
       }
+    }
+    if (dev.mouse) {
       // mouse: left = attack, right = lock-on, movement turns the camera (up = look up)
       if (this.mouseButtons & 1) held |= BTN.attack;
       if (this.mouseButtons & 4) held |= BTN.lock;
@@ -159,11 +198,12 @@ class InputManager {
       camY -= this.mouseDY * MOUSE_RAD * speed * inv;
       this.mouseDX = this.mouseDY = 0;
     }
-    let camBehind = kb && this.consume(KEYS.camBehind);
-    let pause = kb && this.consume(KEYS.pause);
+    let camBehind = this.consume(codes('camBehind'));
+    // whoever has the keyboard: Esc always pauses
+    let pause = this.consume(KEYS.pause);
     let usesPad = false;
 
-    const pad = padState(slot, this.prefs.deadZone);
+    const pad = dev.pad >= 0 ? padState(dev.pad, this.prefs.deadZone) : null;
     if (pad) {
       if (pad.moveX || pad.moveY) {
         moveX = pad.moveX;
@@ -178,13 +218,13 @@ class InputManager {
           held |= bit;
           usesPad = true;
         }
-        if (this.consumePad(slot, name)) this.latched |= bit;
+        if (this.consumePad(dev.pad, name)) latch(bit);
       }
-      if (this.consumePad(slot, 'camBehind')) camBehind = true;
-      if (this.consumePad(slot, 'pause')) pause = true;
+      if (this.consumePad(dev.pad, 'camBehind')) camBehind = true;
+      if (this.consumePad(dev.pad, 'pause')) pause = true;
     }
 
-    const t = slot === 0 ? this.touch : null;
+    const t = dev.touch ? this.touch : null;
     if (t) {
       if (t.moveX || t.moveY) {
         moveX = t.moveX;
@@ -194,7 +234,7 @@ class InputManager {
       camX += swipe.x * TOUCH_RAD * speed;
       camY -= swipe.y * TOUCH_RAD * speed * inv;
       held |= t.buttons;
-      this.latched |= t.latched;
+      latch(t.latched);
       t.latched = 0;
       if (t.consume('camBehind')) camBehind = true;
       if (t.consume('pause')) pause = true;
@@ -208,12 +248,12 @@ class InputManager {
         moveY /= len;
       }
     }
-    return { moveX, moveY, camX, camY, held, tapped: this.latched, camBehind, pause, usesPad };
+    return { moveX, moveY, camX, camY, held, tapped: this.latched[player] ?? 0, camBehind, pause, usesPad };
   }
 
   /** The simulation consumed the latched presses. */
   tickDone() {
-    this.latched = 0;
+    this.latched = [];
   }
 }
 

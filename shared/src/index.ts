@@ -10,6 +10,7 @@ export * from './levels/geometry';
 export * from './levels/terrain';
 export * from './levels/validate';
 export * from './levels/reach';
+export * from './levels/route';
 export * from './levels/index';
 export * from './enemies/enemies';
 export * from './enemies/boss';
