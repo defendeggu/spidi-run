@@ -24,7 +24,8 @@ export const targetFps = lowGraphics ? 30 : 60;
 renderer.domElement.id = 'view';
 // real-time shadows only on high graphics; on low Spidi keeps its blob shadow (concept 7.4)
 renderer.shadowMap.enabled = !lowGraphics;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Three.js dropped PCFSoftShadowMap, PCFShadowMap is soft by now
+renderer.shadowMap.type = THREE.PCFShadowMap;
 // colours stay bright and saturated, only highlights are compressed
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 0.95;
