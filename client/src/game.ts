@@ -286,6 +286,7 @@ export class Game {
   private render(alpha: number) {
     const t = Math.max(0, (this.sim.tick - 1 + alpha) * DT);
     const shake = this.shake * 0.5;
+    this.view.city?.update(t, this.players.map((v) => v.pos));
     // sky and shadows are set up around the player of each view
     renderViewports(this.view.scene, this.players.map((v, i) => v.viewport(shake, this.freeCam && i === 0, () => this.view.update(t, v.pos))));
   }

@@ -116,6 +116,7 @@ export class Backdrop {
     }
     this.entities?.update(dt);
     this.hub?.update(dt);
+    this.view.city?.update(this.time, [this.focus ?? { x: sx, y: sy, z: sz }], !this.spidi);
     this.view.update(this.time, this.focus ?? { x: sx, y: sy, z: sz });
     renderViewports(this.view.scene, [{ camera: this.camera, rect: [0, 0, 1, 1] }]);
   }

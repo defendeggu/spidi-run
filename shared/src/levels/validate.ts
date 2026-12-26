@@ -1,6 +1,8 @@
 import { isBlockKind, isDecorModel } from '../blocks';
 import { entitiesOf, totalCoins, type LevelDef, type StarId, type V3 } from '../levelSchema';
 import { RED_COINS, COIN_STAR } from '../sim/sim';
+import { buildingPlan } from '../city/buildingPlans';
+import { buildingBounds } from '../city/buildingShapes';
 import { blockBounds, groundAt, levelSurfaces, type Bounds } from './geometry';
 
 /** longest sign text that still fits on the board */
@@ -62,6 +64,30 @@ export function validateLevel(level: LevelDef): string[] {
   for (const e of entitiesOf(level, 'enemy')) {
     if ((e.kind === 'wackler' || e.kind === 'stachler') && (e.path?.length ?? 0) < 2) err(`${e.kind} bei ${e.at.join(', ')} braucht einen Weg (path)`);
   }
+  const plots: { b: Bounds; model: string }[] = [];
+  for (const e of entitiesOf(level, 'building')) {
+    if (!buildingPlan(e.model)) {
+      err(`Gebäude unbekannt: ${e.model}`);
+      continue;
+    }
+    if (e.rot !== undefined && ![0, 1, 2, 3].includes(e.rot)) err(`Gebäude ${e.model}: Drehung ${e.rot} (0–3)`);
+    const b = buildingBounds(e);
+    for (const o of plots) if (Math.min(b.x1, o.b.x1) - Math.max(b.x0, o.b.x0) > EPS && Math.min(b.z1, o.b.z1) - Math.max(b.z0, o.b.z0) > EPS) err(`Gebäude ${o.model} und ${e.model} überlappen`);
+    plots.push({ b, model: e.model });
+  }
+  for (const w of entitiesOf(level, 'walker')) {
+    w.path.forEach((p) => finite(p, 'Passant'));
+    if (w.path.length < (w.kind === 'sitter' ? 1 : 2)) err(`Passant (${w.kind}) braucht einen Weg (path)`);
+    const n = w.loop ? w.path.length : w.path.length - 1;
+    for (let i = 0; i < n; i++) {
+      const a = w.path[i], c = w.path[(i + 1) % w.path.length], steps = Math.ceil(Math.hypot(c[0] - a[0], c[2] - a[2]) * 2);
+      const hit = plots.find(({ b }) => Array.from({ length: steps + 1 }, (_, k) => k / Math.max(1, steps)).some((f) => {
+        const x = a[0] + (c[0] - a[0]) * f, z = a[2] + (c[2] - a[2]) * f;
+        return x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1;
+      }));
+      if (hit) err(`Passant (${w.kind}) läuft durch ${hit.model}`);
+    }
+  }
   const stars = entitiesOf(level, 'star').map((s) => s.id);
   const seen = new Set<StarId>();
   for (const s of stars) {
@@ -89,7 +115,7 @@ export function validateLevel(level: LevelDef): string[] {
 
   // ---- spawn and abyss
   // unknown blocks and models are reported above; the geometry is built without them
-  const known = { ...level, blocks: (level.blocks ?? []).filter((b) => isBlockKind(b[0])), entities: all.filter((e) => e.type !== 'decor' || isDecorModel(e.model)) };
+  const known = { ...level, blocks: (level.blocks ?? []).filter((b) => isBlockKind(b[0])), entities: all.filter((e) => (e.type !== 'decor' || isDecorModel(e.model)) && (e.type !== 'building' || !!buildingPlan(e.model))) };
   const surfaces = levelSurfaces(known);
   const [sx, sy, sz] = level.spawn;
   const g = groundAt(surfaces, sx, sz, sy + 0.05);

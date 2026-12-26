@@ -140,6 +140,7 @@ export class DebugOverlay {
       `Sterne ${sim.run.stars.join(', ') || '–'}`,
       `Gegner ${sim.enemies.filter((e) => e.alive && e.mode !== 'dead').length}/${sim.enemies.length}  Schüsse ${sim.projectiles.filter((q) => q.alive).length}`,
       ...(sim.portals.length ? [`Portale ${sim.portals.filter((q) => q.open).length}/${sim.portals.length} offen  gewählt ${sim.run.portal ?? '–'}`] : []),
+      ...(this.game.view.city ? [`Stadt   ${this.game.view.city.buildings} Gebäude  ${this.game.view.city.visible}/${this.game.view.city.walkers.length} Passanten im Bild`] : []),
       ...(sim.boss ? [`Boss   ${sim.boss.mode} (${sim.boss.modeTicks}) LP ${sim.boss.hp} Phase ${bossPhase(sim.boss) + 1} Wellen ${sim.boss.waves.length}`] : []),
     ].join('\n');
   }

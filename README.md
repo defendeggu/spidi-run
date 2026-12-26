@@ -118,7 +118,7 @@ pausiert wieder.
 
 - `?debug=1` – Debug-Overlay: FPS, Zustand von Spidi, Herzen, Münzen, Gegner, Boss, **Tuning- und Gegner-Regler
   live**, Kollisionsformen, Freiflug-Kamera (`F1`), „Unverwundbar“, „Zum nächsten Stern“. Alle Portale
-  sind offen, in der Levelliste erscheint zusätzlich das Testgelände. „Als JSON kopieren“ liefert die Werte für `shared/src/player/tuning.ts`.
+  sind offen, in der Levelliste erscheint zusätzlich das Testgelände und die Musterstrasse der Spidi-Stadt. „Als JSON kopieren“ liefert die Werte für `shared/src/player/tuning.ts`.
 - `?view=w1-l1` – die Kamera umkreist ein Level; `?view=w1-l1@star:secret` kreist über einem Objekt
   (`@redcoin:3`, `@enemy:0`, `@checkpoint:1` …), `?view=w1-l1@x,y,z` über einem Punkt.
 - `npm run assets` – holt die Kenney-Modelle nach `client/public/cc0/` und misst sie aus
@@ -130,6 +130,12 @@ Levels sind TypeScript-Dateien in `shared/src/levels/` (Format: `shared/src/leve
 Bausteine liegen auf einem 1-m-Raster: `['grass', x, y, z, drehung, { w, h, d }]` mit (x, y, z) als Ecke.
 Levels mit Weg beschreiben ihr Gelände in `terrain`: Stützpunkte `[x, y, z, Breite]` für Wege, dazu Bäche und
 Teiche (`terrain.ts`, Beispiel `w1-l4-alpweg.ts`). `T.at(s, seite)` liefert die Stelle nach `s` Metern Weg.
+Häuser der Spidi-Stadt: `{ type: 'building', model: 'building-type-a', at: [x, y, z], rot: 1, variant: 3 }` (Modelle in
+`shared/src/city/buildingPlans.ts`, `rot` 0 = Front nach +Z), Passanten: `{ type: 'walker', kind: 'adult', look: 4, path: [...] }`.
+Beispiel: `citySample.ts`, im Browser `?view=stadt`.
+
+![Musterstrasse](docs/stadt.jpg)
+
 Nach jeder Änderung `npm test`: Die Tests prüfen das Format, ob jeder Stern und jede rote Münze erreichbar ist,
 und ein Bot spielt jedes Level bis zum Ziel (`shared/src/levels/playthrough.test.ts` – Route anpassen, wenn sich
 der Weg ändert).
@@ -153,5 +159,5 @@ ergeben überall denselben Zustand – Grundlage für Geister-Replays und Rangli
 
 ## Lizenz
 
-Code MIT, Grafik prozedural (Skirennfahrer aus Spidi Ski, MIT). Masse der Deko: Kenney Nature Kit (CC0, `client/public/cc0/CREDITS.md`). Spidi Run ist ein unabhängiges Fan-Projekt; Super Mario und Zelda sind Marken von Nintendo,
+Code MIT, Grafik prozedural (Skirennfahrer aus Spidi Ski, Häuser und Passanten aus Spidi Race, beide MIT). Masse der Deko: Kenney Nature Kit (CC0, `client/public/cc0/CREDITS.md`). Spidi Run ist ein unabhängiges Fan-Projekt; Super Mario und Zelda sind Marken von Nintendo,
 es besteht keine Verbindung zu Nintendo.

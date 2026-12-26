@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DECOR, entitiesOf, levelSurfaces, platformPosition, terrainOf, type DecorModel, type LevelDef, type MovingPlatformDef, type PhysicsWorld, type Vec3 } from '@spidi/shared';
 import { lowGraphics } from '../renderer';
+import { CityView } from './city/cityView';
 import { blockMeshes, plankMesh } from './blockMeshes';
 import { boxUv } from './geometry';
 import { groundMeshes, vegetation } from './ground';
@@ -20,6 +21,8 @@ export class LevelView {
   private debugPhysics: PhysicsWorld | null = null;
 
   private sky: Sky;
+  /** buildings and passers-by, null in levels without any */
+  readonly city: CityView | null;
 
   constructor(readonly level: LevelDef) {
     const s = this.scene;
@@ -72,6 +75,9 @@ export class LevelView {
       list.push({ x: d.at[0], y: d.at[1], z: d.at[2], yaw: d.yaw ?? 0, scale: (d.scale ?? DECOR[d.model].scale) / DECOR[d.model].scale });
     }
     for (const [model, list] of decor) s.add(...scatter(decorParts(model), list));
+
+    this.city = CityView.of(level);
+    if (this.city) s.add(this.city.group);
 
     this.platformDefs = entitiesOf(level, 'platform');
     for (const p of this.platformDefs) {
@@ -166,6 +172,7 @@ export class LevelView {
       const m = o as THREE.Mesh;
       // instances free their matrices; trees and grass keep their geometry for the next level
       if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.dispose();
       if (m.geometry && !isShared(m.geometry)) m.geometry.dispose();
     });
     this.sun.shadow.map?.dispose();

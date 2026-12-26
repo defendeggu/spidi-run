@@ -292,7 +292,7 @@ export function showWorld(app: App, mode: GameMode, back: () => void = () => (ap
           </button>`;
         })}
       </div>
-      ${app.debug ? html`<button class="big secondary" data-a="test">Testgelände</button>` : ''}
+      ${app.debug ? html`<button class="big secondary" data-a="test" data-id="test">Testgelände</button><button class="big secondary" data-a="test" data-id="stadt">Musterstrasse Spidi-Stadt</button>` : ''}
       ${app.coop || hub ? '' : html`<div class="opts"><div class="toggle"><button class="${app.prefs.assist ? 'sel' : ''}" data-a="assist">Hilfemodus: ${app.prefs.assist ? 'an' : 'aus'}</button></div><span class="hint">${ASSIST_HINT}</span></div>`}
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);
@@ -303,7 +303,7 @@ export function showWorld(app: App, mode: GameMode, back: () => void = () => (ap
       showWorld(app, mode);
     },
     play: (el) => app.startLevel(LEVELS[el.dataset.id!], mode),
-    test: () => app.startLevel(LEVELS.test, mode),
+    test: (el) => app.startLevel(LEVELS[el.dataset.id!], mode),
     back,
   });
 }
@@ -443,7 +443,7 @@ export function showCredits(app: App) {
       </p>
       <ul class="credits">
         <li>Physik: ${link('https://rapier.rs', 'Rapier')} (Apache 2.0) · 3D: ${link('https://threejs.org', 'Three.js')} (MIT)</li>
-        <li>Grafik: Landschaft, Pflanzen, Texturen, Figuren und Gegner entstehen prozedural im Browser. Der Skirennfahrer im Käse-Dress kommt aus dem Schwesterprojekt <b>Spidi Ski</b>.</li>
+        <li>Grafik: Landschaft, Pflanzen, Texturen, Figuren und Gegner entstehen prozedural im Browser. Der Skirennfahrer im Käse-Dress kommt aus dem Schwesterprojekt <b>Spidi Ski</b>. Häuser und Passanten der Stadt kommen aus <b>Spidi Race</b>.</li>
       </ul>
       <p class="hint">Sounds werden live im Browser synthetisiert. Inspiriert von <i>Super Mario 64</i> und <i>Zelda</i> – ein unabhängiges Fan-Projekt ohne Verbindung zu Nintendo.</p>
       <div class="row"><button data-a="back">Zurück</button></div>
