@@ -78,6 +78,13 @@ class Audio {
   dive() {
     this.noise(0.3, 1200, 0.2, 'bandpass');
   }
+  bubble() {
+    [300, 420, 560].forEach((f, i) => this.tone(f, f * 1.5, 0.18, 'sine', 0.22, i * 0.09));
+  }
+  bubblePop() {
+    this.tone(900, 1700, 0.06, 'sine', 0.3);
+    this.noise(0.05, 3000, 0.2, 'highpass');
+  }
   respawn() {
     this.tone(880, 220, 0.4, 'triangle', 0.2);
   }

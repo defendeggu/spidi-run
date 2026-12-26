@@ -3,13 +3,14 @@ import { createEnemy, ENEMY_SIZE, isHarmful, killEnemy, stepEnemy, stunEnemy, ty
 import { coinPositions, CRATE_COINS, entitiesOf, type LevelDef, type MovingPlatformDef, type StarId, type V3 } from '../levelSchema';
 import { levelShapes } from '../levels/geometry';
 import { platformPosition } from '../levels/platformPath';
+import { RouteMap } from '../levels/route';
 import { DEG, type Vec3 } from '../math';
 import { PhysicsWorld, type Character } from '../physics/world';
 import { BTN, NO_INPUT, type PlayerInput } from '../player/input';
 import {
-  bouncePlayer, createPlayer, DT, EV, hurtPlayer, launchPlayer, placePlayer, PLAYER_HALF_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS, stepPlayer, ticks, type PlayerState,
+  bouncePlayer, createPlayer, DT, EV, hurtPlayer, launchPlayer, maxHealth, placePlayer, PLAYER_HALF_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS, startBubble, stepPlayer, ticks, type PlayerState,
 } from '../player/player';
-import { enemyTuningDefaults, tuningDefaults, type EnemyTuning, type Tuning } from '../player/tuning';
+import { enemyTuningDefaults, pacedEnemies, tuningDefaults, type EnemyTuning, type Tuning } from '../player/tuning';
 
 export interface PlatformState {
   id: number;
@@ -134,6 +135,7 @@ export class Sim {
   invincible = false;
   private characters: Character[] = [];
   private platformDefs: MovingPlatformDef[];
+  private route: RouteMap | null = null;
   tick = 0;
 
   constructor(
@@ -142,6 +144,8 @@ export class Sim {
     /** feel values; the debug overlay changes them live */
     readonly tuning: Tuning = tuningDefaults(),
     readonly enemyTuning: EnemyTuning = enemyTuningDefaults(),
+    /** assist mode per player */
+    assist: readonly boolean[] = [],
   ) {
     for (const s of levelShapes(level)) {
       if (s.kind === 'box') this.physics.addBox(s.at, s.half, s.rot);
@@ -172,8 +176,8 @@ export class Sim {
     for (let i = 0; i < playerCount; i++) {
       // several players stand side by side
       const spawn = { x: level.spawn[0] + i * 1.2, y: level.spawn[1] + 0.02, z: level.spawn[2] };
-      const p = createPlayer(spawn, level.spawnYaw);
-      p.health = this.tuning.maxHealth;
+      const p = createPlayer(spawn, level.spawnYaw, assist[i]);
+      p.health = maxHealth(p, this.tuning);
       this.players.push(p);
       this.characters.push(this.physics.addCharacter(spawn, { radius: PLAYER_RADIUS, halfHeight: PLAYER_HALF_HEIGHT }));
     }
@@ -183,6 +187,16 @@ export class Sim {
   /** Simulation time in seconds. */
   get time() {
     return this.tick * DT;
+  }
+
+  /** At least one player uses the assist mode: slower enemies, and the run counts for its own board. */
+  get assisted() {
+    return this.players.some((p) => p.assist);
+  }
+
+  /** Enemy values in effect. */
+  private get et() {
+    return this.assisted ? pacedEnemies(this.enemyTuning, this.tuning.assistEnemyPace) : this.enemyTuning;
   }
 
   /** Time of the finished run (ms), or the running time. */
@@ -203,7 +217,17 @@ export class Sim {
     const carry = (id: number) => this.platforms.find((pl) => pl.id === id)?.delta ?? null;
     this.players.forEach((p, i) => {
       const before = p.health;
-      stepPlayer(p, inputs[i] ?? NO_INPUT, this.tuning, { physics: this.physics, character: this.characters[i], carry, killY: this.level.killY });
+      const input = inputs[i] ?? NO_INPUT;
+      const called = !!(input.buttons & ~p.prevButtons & BTN.lock) && this.toPartner(i);
+      const wasBubble = p.mode === 'bubble';
+      stepPlayer(p, input, this.tuning, {
+        physics: this.physics, character: this.characters[i], carry, killY: this.level.killY,
+        partnerSafe: (k) => this.players[k]?.safe ?? null,
+      });
+      // stepPlayer has cleared the event
+      if (called) p.events |= EV.bubble;
+      // a fall counts as a hit, also when the bubble makes it harmless
+      if (!wasBubble && p.mode === 'bubble') this.run.hits++;
       if (p.events & EV.respawn) {
         this.run.hits++;
         if (this.invincible) p.health = before;
@@ -225,7 +249,7 @@ export class Sim {
         const cp = this.checkpoints[this.run.checkpoint];
         const at = cp ? cp.pos : v(this.level.spawn);
         placePlayer(p, this.characters[i], { x: at.x, y: at.y + 0.02, z: at.z }, cp ? cp.yaw : this.level.spawnYaw);
-        p.health = this.tuning.maxHealth;
+        p.health = maxHealth(p, this.tuning);
         p.invuln = ticks(this.tuning.invulnMs);
         p.events |= EV.respawn;
         this.events |= GEV.ko;
@@ -233,9 +257,29 @@ export class Sim {
     }
   }
 
+  /** Co-op: in a bubble to the nearest partner (button L1 / LB / Tab). */
+  private toPartner(i: number) {
+    const p = this.players[i];
+    if (this.run.finished || p.mode === 'bubble' || p.mode === 'hurt') return false;
+    let best = -1, bestD = Infinity;
+    this.players.forEach((q, k) => {
+      // not to somebody who is on the way here
+      if (k === i || q.bubble?.partner === i) return;
+      const d = Math.hypot(q.safe.x - p.pos.x, q.safe.y - p.pos.y, q.safe.z - p.pos.z);
+      if (d < bestD) {
+        bestD = d;
+        best = k;
+      }
+    });
+    if (best < 0 || bestD < this.tuning.bubblePartnerMin) return false;
+    startBubble(p, this.tuning, this.players[best].safe, best);
+    return true;
+  }
+
   // ---------------------------------------------------------------- pickups and level objects
 
   private interact(p: PlayerState, i: number, input: PlayerInput) {
+    if (p.mode === 'bubble') return;
     const t = this.tuning;
     const mid = p.pos.y + PLAYER_HEIGHT / 2;
     for (const it of this.pickups) {
@@ -252,14 +296,14 @@ export class Sim {
           this.events |= GEV.redStar;
         }
       } else if (it.kind === 'heart') {
-        for (const q of this.players) q.health = Math.min(t.maxHealth, q.health + 2);
+        for (const q of this.players) q.health = Math.min(maxHealth(q, t), q.health + 2);
         this.events |= GEV.heart;
       } else if (it.star) this.collectStar(it.star);
     }
     this.checkpoints.forEach((c, k) => {
       if (k === this.run.checkpoint || Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z) > CHECKPOINT_RADIUS || Math.abs(c.pos.y - p.pos.y) > 1.5) return;
       this.run.checkpoint = k;
-      for (const q of this.players) q.health = t.maxHealth;
+      for (const q of this.players) q.health = maxHealth(q, t);
       this.events |= GEV.checkpoint;
     });
     for (const s of this.springs) {
@@ -288,7 +332,7 @@ export class Sim {
       this.run.coins++;
       if (this.run.coins % t.coinsPerHeal === 0) {
         for (const q of this.players) {
-          if (q.health < t.maxHealth) {
+          if (q.health < maxHealth(q, t)) {
             q.health++;
             this.events |= GEV.heal;
           }
@@ -366,7 +410,7 @@ export class Sim {
   private nearestPlayer(at: Vec3, filter: (p: PlayerState) => boolean = () => true): Vec3 | null {
     let best: Vec3 | null = null, bestD = Infinity;
     for (const p of this.players) {
-      if (!filter(p)) continue;
+      if (p.mode === 'bubble' || !filter(p)) continue;
       const d = Math.hypot(p.pos.x - at.x, p.pos.y - at.y, p.pos.z - at.z);
       if (d < bestD) {
         bestD = d;
@@ -383,15 +427,16 @@ export class Sim {
   };
 
   private stepEnemies() {
+    const et = this.et;
     this.enemies.forEach((e, idx) => {
       stepEnemy(e, {
-        et: this.enemyTuning,
+        et,
         target: this.nearestPlayer(e.pos),
         groundBelow: this.groundBelow,
         killY: this.level.killY,
         shoot: (from, dir) => {
-          const s = this.enemyTuning.projectileSpeed;
-          this.projectiles.push({ pos: from, vel: { x: dir.x * s, y: 0, z: dir.z * s }, life: ticks(this.enemyTuning.projectileLifeMs), reflected: false, owner: idx, alive: true });
+          const s = et.projectileSpeed;
+          this.projectiles.push({ pos: from, vel: { x: dir.x * s, y: 0, z: dir.z * s }, life: ticks(et.projectileLifeMs), reflected: false, owner: idx, alive: true });
           this.events |= GEV.shoot;
         },
       });
@@ -421,6 +466,7 @@ export class Sim {
         continue;
       }
       for (const p of this.players) {
+        if (p.mode === 'bubble') continue;
         if (Math.hypot(p.pos.x - pr.pos.x, p.pos.z - pr.pos.z) > PLAYER_RADIUS + PROJECTILE_RADIUS || pr.pos.y < p.pos.y || pr.pos.y > p.pos.y + PLAYER_HEIGHT) continue;
         // the shield blocks shots coming from the front, so does a swing of the sword
         const towards = Math.atan2(pr.vel.x, pr.vel.z); // facing of someone looking at the shot
@@ -446,7 +492,7 @@ export class Sim {
       pr.vel = { x: (dx / d) * s, y: (owner.pos.y + 0.7 - pr.pos.y) / (d / s), z: (dz / d) * s };
     } else pr.vel = { x: -pr.vel.x, y: 0, z: -pr.vel.z };
     pr.reflected = true;
-    pr.life = ticks(this.enemyTuning.projectileLifeMs);
+    pr.life = ticks(this.et.projectileLifeMs);
     this.events |= GEV.reflect;
   }
 
@@ -454,16 +500,17 @@ export class Sim {
     const b = this.boss;
     if (!b) return;
     if (b.mode === 'defeated') return;
+    const et = this.et;
     stepBoss(b, {
-      et: this.enemyTuning,
+      et,
       target: this.nearestPlayer(b.pos, (p) => inArena(b, p.pos)),
       onSlam: () => (this.events |= GEV.slam),
       callMinions: (paths) => {
         for (const path of paths) this.enemies.push(createEnemy('wackler', [path[0].x, path[0].y, path[0].z], path.map((q) => [q.x, q.y, q.z] as V3)));
       },
     });
-    const et = this.enemyTuning;
     this.players.forEach((p, i) => {
+      if (p.mode === 'bubble') return;
       const hd = Math.hypot(p.pos.x - b.pos.x, p.pos.z - b.pos.z);
       const top = b.pos.y + bossHeight(b);
       if (b.mode === 'dizzy' && hd < BOSS_SIZE.r + PLAYER_RADIUS && p.pos.y <= top + 0.3 && p.pos.y >= top - 0.8 && p.vel.y <= 0) {
@@ -510,6 +557,17 @@ export class Sim {
   /** Free distance along a ray, ignoring the players (camera collision). */
   rayDistance(from: Vec3, dir: Vec3, max: number) {
     return this.physics.castRay(from, dir, max, this.characters[0]);
+  }
+
+  /** Where to go next (glowing arrow of the assist mode): the next stage of the way to the goal star or the boss. */
+  guide(i: number): Vec3 | null {
+    if (this.run.finished) return null;
+    const goal = this.pickups.find((s) => s.star === 'goal' || s.star === 'boss');
+    if (!goal || goal.taken) return null;
+    const p = this.players[i];
+    if (this.boss && goal.hidden) return this.boss.pos;
+    this.route ??= new RouteMap(this.level, this.tuning);
+    return this.route.next(p.pos) ?? goal.pos;
   }
 
   /** Debug overlay: puts player 0 somewhere. */

@@ -1,4 +1,4 @@
-import { bossPhase, DEFAULT_ENEMY_TUNING, DEFAULT_TUNING, ENEMY_SLIDERS, TUNING_SLIDERS, type EnemyTuning, type Tuning } from '@spidi/shared';
+import { bossPhase, DEFAULT_ENEMY_TUNING, DEFAULT_TUNING, ENEMY_SLIDERS, maxHealth, TUNING_SLIDERS, type EnemyTuning, type Tuning } from '@spidi/shared';
 import type { Game } from '../game';
 import { input } from '../input/input';
 import { html, setHtml } from './html';
@@ -34,6 +34,7 @@ export class DebugOverlay {
       <pre class="debug-stats" data-d="stats"></pre>
       <label class="debug-check"><input type="checkbox" data-d="shapes" ${this.showShapes ? html`checked` : ''} /> Kollisionsformen</label>
       <label class="debug-check"><input type="checkbox" data-d="god" ${this.game.sim.invincible ? html`checked` : ''} /> Unverwundbar</label>
+      ${this.game.sim.players.map((p, i) => html`<label class="debug-check"><input type="checkbox" data-assist="${i}" ${p.assist ? html`checked` : ''} /> Hilfemodus Spieler ${i + 1}</label>`)}
       <div><button data-d="heal">Herzen voll</button><button data-d="cp">Zum Checkpoint</button><button data-d="star">Zum nächsten Stern</button></div>
       <details>
         <summary>Tuning</summary>
@@ -61,7 +62,15 @@ export class DebugOverlay {
     });
     const on = (d: string, fn: () => void) => this.root.querySelector(`[data-d="${d}"]`)!.addEventListener('click', fn);
     this.root.querySelector<HTMLInputElement>('[data-d="god"]')!.addEventListener('change', (ev) => (this.game.sim.invincible = (ev.target as HTMLInputElement).checked));
-    on('heal', () => (this.game.sim.players[0].health = this.game.sim.tuning.maxHealth));
+    this.root.querySelectorAll<HTMLInputElement>('input[data-assist]').forEach((el) => {
+      el.addEventListener('change', () => {
+        const i = Number(el.dataset.assist);
+        this.game.opts.players[i].assist = this.game.sim.players[i].assist = el.checked;
+      });
+    });
+    on('heal', () => {
+      for (const p of this.game.sim.players) p.health = maxHealth(p, this.game.sim.tuning);
+    });
     on('cp', () => {
       const sim = this.game.sim;
       const cp = sim.checkpoints[sim.run.checkpoint] ?? sim.checkpoints[0];
@@ -109,6 +118,7 @@ export class DebugOverlay {
     this.elapsed = 0;
     const sim = this.game.sim;
     const p = sim.players[0];
+    const goal = sim.guide(0);
     const f = (v: number) => v.toFixed(2).padStart(6);
     this.stats.textContent = [
       `FPS     ${this.fps}`,
@@ -120,7 +130,11 @@ export class DebugOverlay {
       `Pos  ${f(p.pos.x)} ${f(p.pos.y)} ${f(p.pos.z)}`,
       `Vel  ${f(p.vel.x)} ${f(p.vel.y)} ${f(p.vel.z)}`,
       `Tempo ${Math.hypot(p.vel.x, p.vel.z).toFixed(1)} m/s`,
-      `Herzen ${p.health / 2} / ${sim.tuning.maxHealth / 2}  Unverw. ${p.invuln}`,
+      `Herzen ${p.health / 2} / ${maxHealth(p, sim.tuning) / 2}  Unverw. ${p.invuln}`,
+      `Hilfe   ${p.assist ? 'an' : 'aus'}  Gegnertempo ${sim.assisted ? sim.tuning.assistEnemyPace : 1}`,
+      `Blase   ${p.bubble ? `${p.modeTicks}/${p.bubble.len}${p.bubble.partner >= 0 ? ` zu Spieler ${p.bubble.partner + 1}` : ''}` : '–'}`,
+      `Pfeil   ${goal ? `${f(goal.x)} ${f(goal.y)} ${f(goal.z)}` : '–'}`,
+      ...sim.players.slice(1).map((q, i) => `Sp. ${i + 2}   ${q.mode} ${f(q.pos.x)} ${f(q.pos.y)} ${f(q.pos.z)}  ♥ ${q.health / 2}`),
       `Kampf  Schlag ${p.attackTicks} Wirbel ${p.spinTicks} Laden ${p.charge}${p.shield ? ' Schild' : ''}`,
       `Münzen ${sim.run.coins}  Rot ${sim.run.redCoins}/8  Treffer ${sim.run.hits}`,
       `Sterne ${sim.run.stars.join(', ') || '–'}`,

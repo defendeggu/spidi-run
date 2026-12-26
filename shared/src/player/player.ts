@@ -16,7 +16,7 @@ export const PLAYER_HEIGHT = 2 * (PLAYER_RADIUS + PLAYER_HALF_HEIGHT);
 /** a return point after a fall needs ground this far around it */
 const SAFE_MARGIN = 0.8;
 
-export type PlayerMode = 'idle' | 'run' | 'land' | 'jump' | 'fall' | 'groundPound' | 'poundLand' | 'roll' | 'dive' | 'hurt';
+export type PlayerMode = 'idle' | 'run' | 'land' | 'jump' | 'fall' | 'groundPound' | 'poundLand' | 'roll' | 'dive' | 'hurt' | 'bubble';
 
 /** Things that happened during a tick (sounds, particles, camera shake on the client). */
 export const EV = {
@@ -35,6 +35,9 @@ export const EV = {
   /** bounced off an enemy or the boss */
   bounce: 4096,
   spring: 8192,
+  /** a bubble picks Spidi up / lets go of him */
+  bubble: 16384,
+  bubblePop: 32768,
 } as const;
 
 export interface PlayerState {
@@ -87,9 +90,27 @@ export interface PlayerState {
   swing: number;
   /** holding the shield (△ on the ground) */
   shield: boolean;
+
+  /** assist mode: more hearts, a bubble instead of a lost heart after a fall */
+  assist: boolean;
+  /** flight of the bubble (mode 'bubble') */
+  bubble: Bubble | null;
 }
 
-export function createPlayer(spawn: Vec3, yaw = 0): PlayerState {
+export interface Bubble {
+  from: Vec3;
+  /** return point; follows the partner if it leads to one */
+  to: Vec3;
+  /** length of the flight (ticks) */
+  len: number;
+  /** index of the partner it leads to, −1 = back to the own safe ground */
+  partner: number;
+}
+
+/** Full health in half hearts. */
+export const maxHealth = (p: PlayerState, t: Tuning) => (p.assist ? t.assistMaxHealth : t.maxHealth);
+
+export function createPlayer(spawn: Vec3, yaw = 0, assist = false): PlayerState {
   return {
     pos: copy3(spawn),
     vel: { x: 0, y: 0, z: 0 },
@@ -118,6 +139,8 @@ export function createPlayer(spawn: Vec3, yaw = 0): PlayerState {
     charge: 0,
     swing: 0,
     shield: false,
+    assist,
+    bubble: null,
   };
 }
 
@@ -420,6 +443,9 @@ const MODES: Record<PlayerMode, ModeDef> = {
     },
   },
 
+  /** floats without control and collisions: stepBubble() moves it */
+  bubble: { tick() {} },
+
   dive: {
     enter(c) {
       const { p, t, move } = c;
@@ -469,6 +495,8 @@ export interface PlayerEnv {
   /** translation of a moving ground since the last tick (by collider id) */
   carry(groundId: number): Vec3 | null;
   killY: number;
+  /** safe ground of the partner a bubble leads to */
+  partnerSafe(partner: number): Vec3 | null;
 }
 
 /** One simulation tick of a player: state machine, then the character controller. */
@@ -487,6 +515,10 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, t: Tuning, env: P
   if (p.jumpBuffer > 0) p.jumpBuffer--;
   if (p.invuln > 0) p.invuln--;
   p.modeTicks++;
+  if (p.mode === 'bubble') {
+    stepBubble(p, t, env);
+    return;
+  }
   combat(c);
   const next = MODES[p.mode].tick(c);
   if (next) setMode(c, next);
@@ -503,9 +535,71 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, t: Tuning, env: P
   afterMove(c, r, env);
 
   if (p.pos.y < env.killY) {
+    if (p.assist) {
+      startBubble(p, t, p.safe);
+      return;
+    }
     respawn(p, env);
     p.health = Math.max(0, p.health - t.fallDamage);
   }
+}
+
+/** A bubble picks Spidi up and carries him to `to` (safe ground), or to partner number `partner`. */
+export function startBubble(p: PlayerState, t: Tuning, to: Vec3, partner = -1) {
+  const d = Math.hypot(to.x - p.pos.x, to.y - p.pos.y, to.z - p.pos.z);
+  const len = clamp(ticks((d / t.bubbleSpeed) * 1000), ticks(t.bubbleMinMs), ticks(t.bubbleMaxMs));
+  p.bubble = { from: copy3(p.pos), to: copy3(to), len, partner };
+  p.vel = { x: 0, y: 0, z: 0 };
+  p.mode = 'bubble';
+  p.modeTicks = 0;
+  p.chain = 0;
+  p.jumpBuffer = 0;
+  p.grounded = false;
+  p.groundId = -1;
+  p.attackTicks = p.spinTicks = p.charge = 0;
+  p.shield = false;
+  p.events |= EV.bubble;
+}
+
+/** Share of a flight phase that runs from u0 to u1, eased. */
+function phase(u: number, u0: number, u1: number) {
+  const f = clamp((u - u0) / (u1 - u0), 0, 1);
+  return f * f * (3 - 2 * f);
+}
+
+/** how fast the end of the flight catches up with a running partner (m/s) */
+const BUBBLE_CHASE = 25;
+
+/** Up first, then across, then down: so the bubble comes out of the abyss beside the island. */
+function stepBubble(p: PlayerState, t: Tuning, env: PlayerEnv) {
+  const b = p.bubble!;
+  const goal = (b.partner >= 0 && env.partnerSafe(b.partner)) || b.to;
+  const dx = goal.x - b.to.x, dy = goal.y - b.to.y, dz = goal.z - b.to.z;
+  const d = Math.hypot(dx, dy, dz);
+  const f = d > 0 ? Math.min(1, (BUBBLE_CHASE * DT) / d) : 1;
+  b.to = f === 1 ? copy3(goal) : { x: b.to.x + dx * f, y: b.to.y + dy * f, z: b.to.z + dz * f };
+
+  const u = Math.min(1, p.modeTicks / b.len);
+  const top = Math.max(b.from.y, b.to.y) + t.bubbleRise;
+  const up = phase(u, 0, 0.5), across = phase(u, 0.25, 0.9), down = phase(u, 0.65, 1);
+  p.pos = {
+    x: b.from.x + (b.to.x - b.from.x) * across,
+    y: b.from.y + (top - b.from.y) * up - (top - b.to.y - t.bubbleDrop) * down,
+    z: b.from.z + (b.to.z - b.from.z) * across,
+  };
+  env.character.teleport(p.pos);
+  // over solid ground only: a partner that ran on is caught up with first
+  if (u < 1 || f < 1) return;
+  p.safe = copy3(b.to);
+  p.bubble = null;
+  p.mode = 'fall';
+  p.modeTicks = 0;
+  p.airTicks = 999;
+  p.airSpeed = 0;
+  p.jumpStartY = p.pos.y;
+  p.dived = false;
+  p.invuln = Math.max(p.invuln, ticks(t.invulnMs));
+  p.events |= EV.bubblePop;
 }
 
 /** modes in which Spidi can attack and hold the shield */
@@ -545,7 +639,7 @@ function combat(c: Ctx) {
 
 /** Hit by an enemy at `from`: damage, knockback, blinking. False if Spidi is invulnerable. */
 export function hurtPlayer(p: PlayerState, t: Tuning, from: Vec3, damage = t.hitDamage): boolean {
-  if (p.invuln > 0 || p.health <= 0) return false;
+  if (p.invuln > 0 || p.health <= 0 || p.mode === 'bubble') return false;
   p.health = Math.max(0, p.health - damage);
   p.invuln = ticks(t.invulnMs);
   const dx = p.pos.x - from.x, dz = p.pos.z - from.z;
@@ -600,6 +694,7 @@ export function placePlayer(p: PlayerState, character: Character, at: Vec3, yaw:
   p.grounded = true;
   p.attackTicks = p.spinTicks = p.charge = 0;
   p.shield = false;
+  p.bubble = null;
 }
 
 function afterMove(c: Ctx, r: MoveResult, env: PlayerEnv) {

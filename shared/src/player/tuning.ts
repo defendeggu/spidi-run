@@ -91,6 +91,19 @@ export interface Tuning {
   /** bounce off an enemy after jumping on it (height in m; holding jump goes this high) */
   stompBounce: number;
   stompBounceMin: number;
+
+  /** assist mode: health in half hearts, and the pace of enemies and boss (1 = normal) */
+  assistMaxHealth: number;
+  assistEnemyPace: number;
+  /** bubble (assist mode after a fall, co-op to the partner): speed (m/s) within a shortest and longest flight */
+  bubbleSpeed: number;
+  bubbleMinMs: number;
+  bubbleMaxMs: number;
+  /** the bubble floats this high above both ends, and pops this high above the ground */
+  bubbleRise: number;
+  bubbleDrop: number;
+  /** co-op: no bubble to a partner closer than this */
+  bubblePartnerMin: number;
 }
 
 /**
@@ -214,7 +227,38 @@ export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
   shieldAngleDeg: 70,
   stompBounce: 2.4,
   stompBounceMin: 1.2,
+
+  assistMaxHealth: 12,
+  assistEnemyPace: 0.6,
+  bubbleSpeed: 14,
+  bubbleMinMs: 1200,
+  bubbleMaxMs: 2600,
+  bubbleRise: 2,
+  bubbleDrop: 0.4,
+  bubblePartnerMin: 3,
 });
+
+/** Enemies and boss at `pace` times their speed: everything moves slower and every pause lasts longer. */
+export function pacedEnemies(e: EnemyTuning, pace: number): EnemyTuning {
+  const three = (a: [number, number, number], f: number): [number, number, number] => [a[0] * f, a[1] * f, a[2] * f];
+  return {
+    ...e,
+    wacklerSpeed: e.wacklerSpeed * pace,
+    chaseSpeed: e.chaseSpeed * pace,
+    huepferWaitMs: e.huepferWaitMs / pace,
+    huepferAirMs: e.huepferAirMs / pace,
+    schuetzeFireMs: e.schuetzeFireMs / pace,
+    projectileSpeed: e.projectileSpeed * pace,
+    projectileLifeMs: e.projectileLifeMs / pace,
+    stunMs: e.stunMs / pace,
+    bossSpeed: three(e.bossSpeed, pace),
+    bossWalkMs: three(e.bossWalkMs, 1 / pace),
+    bossWindupMs: e.bossWindupMs / pace,
+    bossJumpMs: e.bossJumpMs / pace,
+    bossDizzyMs: three(e.bossDizzyMs, 1 / pace),
+    shockwaveSpeed: e.shockwaveSpeed * pace,
+  };
+}
 
 export const tuningDefaults = (): Tuning => ({ ...DEFAULT_TUNING });
 
@@ -246,6 +290,8 @@ export const TUNING_SLIDERS: { key: keyof Tuning; label: string; min: number; ma
   { key: 'spinChargeMs', label: 'Wirbel laden ms', min: 100, max: 1500, step: 50 },
   { key: 'spinRadius', label: 'Wirbel Radius', min: 0.5, max: 4, step: 0.1 },
   { key: 'stompBounce', label: 'Abprallen m', min: 0.5, max: 5, step: 0.1 },
+  { key: 'assistEnemyPace', label: 'Hilfe: Gegnertempo', min: 0.2, max: 1, step: 0.05 },
+  { key: 'bubbleSpeed', label: 'Blase m/s', min: 4, max: 40, step: 1 },
 ];
 
 /** Sliders of the debug overlay for the enemies (single numbers only). */

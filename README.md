@@ -6,7 +6,7 @@ Touch, Docker und permanente Rangliste. Gameplay im Geist von *Super Mario 64* m
 
 ![Hauptmenü](docs/menu.jpg)
 
-## Stand: Version 0.5.0
+## Stand: Version 0.6.0
 
 **Welt 1 „Klötzchen-Wiese“** ist spielbar: fünf Levels und der Boss.
 
@@ -32,6 +32,14 @@ die Rangliste ein.
 Roboter Blechbert, Schneemann Flöckli und die Kugel. Alle sind gleich schnell und springen gleich hoch.
 
 ![Alle Figuren](docs/figuren.jpg)
+
+**Zu zweit** (Hauptmenü): geteilter Bildschirm, beide im gleichen Level, Münzen und Sterne zählen gemeinsam. Jeder
+wählt Figur, Gamepad oder Tastaturhälfte. Wer zurückbleibt, fliegt auf Knopfdruck in einer Blase zum anderen.
+
+![Zu zweit im Inselsprung](docs/splitscreen.jpg)
+
+**Hilfemodus** (Levelauswahl, zu zweit pro Spieler): 6 Herzen, eine Blase rettet aus dem Abgrund, Gegner sind
+langsamer, ein Leuchtpfeil zeigt den Weg. Zeiten kommen in eine eigene Rangliste.
 
 **Bewegungen**: Laufen und Rennen (analog), Sprung (kurz = niedrig, halten = hoch), Doppel- und Dreifachsprung
 (direkt nach der Landung wieder springen), Stampfer in der Luft, Rolle am Boden, Hechtsprung in der Luft.
@@ -71,6 +79,7 @@ npm run build      # danach: npm start → http://localhost:8091
 | Rolle / Hechtsprung | ○ | B | `Shift` |
 | Schlag (halten + loslassen = Wirbel) | □ | X | `F` / linke Maustaste |
 | Schild (halten) | △ | Y | `E` |
+| Zu zweit: in der Blase zum anderen | L1 | LB | `Tab` |
 | Kamera hinter Spidi | R1 | RB | `R` |
 | Pause | Start | Start | `Esc` / `P` |
 
@@ -78,7 +87,18 @@ Standard ist die **Arcade-Lenkung** wie in einem Rennspiel: vorwärts läuft imm
 links/rechts lenkt, die Kamera bleibt hinter Spidi. Unter *Steuerung* lässt sich auf die klassische,
 kamerabezogene Lenkung umschalten.
 
-Zielerfassung (L1 / LB / `Tab`) ist belegt und bekommt ihre Funktion in Welt 3. Stampfen liegt nicht auf `Strg`, weil `Strg`+`W` den
+**Zu zweit an einer Tastatur**: links `W A S D` und die Tasten der Tabelle, rechts:
+
+| | Pfeiltasten-Seite | Ziffernblock |
+| --- | --- | --- |
+| Springen / Stampfen | `Enter` / `-` | `0` / `2` |
+| Rolle | `Shift` rechts | `3` |
+| Schlag / Schild | `,` / `.` | `1` / `5` |
+| Blase / Kamera dahinter | `Rücktaste` / `O` | `Enter` / `4` |
+
+Gamepads: zwei angeschlossen = eines pro Spieler, sonst teilen sich Gamepad und Tastatur auf (im Menü umstellbar).
+
+Allein ist L1 / LB / `Tab` für die Zielerfassung ab Welt 3 reserviert. Stampfen liegt nicht auf `Strg`, weil `Strg`+`W` den
 Browser-Tab schliessen würde. Im Menü: Steuerkreuz wählt, ✕ / A bestätigt, ○ / B zurück.
 Auf Handy und Tablet erscheinen Touch-Knöpfe (quer halten).
 
@@ -109,7 +129,8 @@ shared/src/   Spiellogik ohne DOM: sim/ (60-Hz-Simulation, Sammeln, Kampf), phys
               player/ (Zustandsmaschine, tuning.ts, Eingaben), enemies/ (Gegner, Boss),
               levels/ (Welt 1, Testgelände, Validierung, Erreichbarkeit), levelSchema.ts, blocks.ts, leaderboard.ts
 client/src/   camera/ (Verfolgerkamera), input/ (Gamepad, Tastatur/Maus, Touch), render/ (Level, Gelände,
-              Himmel, Objekte, Gegner, figures/ = Spielfiguren, skier/ = Skirennfahrer), ui/ (Menüs, HUD, Debug-Overlay, html.ts), audio/, game.ts (Spielschleife)
+              Himmel, Objekte, Gegner, figures/ = Spielfiguren, skier/ = Skirennfahrer), ui/ (Menüs, HUD, Debug-Overlay, html.ts), audio/,
+              game.ts (Spielschleife), playerView.ts (Figur, Kamera und HUD eines Spielers)
 client/public/cc0/   Kenney-Modelle (CC0): Vorlage für die Kollisionsformen der Deko, nicht mehr angezeigt
 scripts/      fetch-assets.mjs, footprints.mjs
 server/src/   app.ts (HTTP, Statik, CSP, Rangliste), leaderboard.ts

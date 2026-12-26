@@ -1,11 +1,12 @@
 import { allBoards, LEVELS, STAR_NAMES, WORLDS, type LeaderboardEntry, type LeaderboardSubmission } from '@spidi/shared';
 import { formatTime, type GameMode, type RunResult } from '../game';
-import { padKindAt } from '../input/input';
+import { bubbleButton, cycleDevice, DEVICE_NAMES, usableDevices } from '../input/devices';
+import { gamepads, padKindAt } from '../input/input';
 import { figureById, FIGURES } from '../render/figures';
 import type { App } from './app';
-import { html } from './html';
+import { html, type SafeHtml } from './html';
 import { levelStars } from './hud';
-import type { GraphicsLevel } from './prefs';
+import { ASSIST_KEY, FIGURE_KEY, type GraphicsLevel } from './prefs';
 import { loadProgress, starCount } from './progress';
 
 const GRAPHICS: { id: GraphicsLevel; label: string }[] = [
@@ -14,13 +15,18 @@ const GRAPHICS: { id: GraphicsLevel; label: string }[] = [
   { id: 'low', label: 'Niedrig' },
 ];
 
+/** what the assist mode does, in one line */
+const ASSIST_HINT = 'Hilfemodus: 6 Herzen, eine Blase rettet aus dem Abgrund, Gegner sind langsamer, ein Pfeil zeigt den Weg.';
+
 export function showMain(app: App) {
+  app.coop = false;
   app.backdrop.show();
   app.setScreen('main', html`
     <div class="menu main">
       <h1 class="logo">SPIDI<span>RUN</span></h1>
       <div class="tagline">Hüpfen, sammeln, entdecken</div>
       <button class="big" data-a="adventure" autofocus>Abenteuer <small class="stars-total">★ ${starCount(loadProgress())}</small></button>
+      <button class="big" data-a="coop">Zu zweit <small>geteilter Bildschirm</small></button>
       <button class="big" data-a="timetrial">Zeitjagd</button>
       <button class="big" data-a="board">Rangliste</button>
       <button class="big secondary" data-a="figures">Figur <small>${figureById(app.prefs.figure).name}</small></button>
@@ -35,6 +41,7 @@ export function showMain(app: App) {
     <div class="version">v${__APP_VERSION__}</div>`);
   app.bind({
     adventure: () => app.showWorld('adventure'),
+    coop: () => app.showCoop(),
     timetrial: () => app.showWorld('timetrial'),
     board: () => app.showLeaderboard(),
     figures: () => app.showFigures(),
@@ -72,13 +79,76 @@ export function showFigures(app: App) {
   });
 }
 
+/** Two players: figure, device and assist mode for each of them. */
+export function showCoop(app: App) {
+  app.coop = true;
+  const pads = gamepads().length;
+  const devices = usableDevices(app.devices, pads);
+  const p = app.prefs;
+  const stepper = (i: number, what: 'figure' | 'device', text: string, more: SafeHtml | string = '') => html`
+    <div class="pick-row">
+      <button data-a="${what}Prev" data-id="${i}" aria-label="zurück">◀</button>
+      <span>${text}${more}</span>
+      <button data-a="${what}Next" data-id="${i}" aria-label="weiter">▶</button>
+    </div>`;
+  app.setScreen('coop', html`
+    <div class="menu panel wide">
+      <h2>Zu zweit</h2>
+      <p class="hint">Ihr spielt im gleichen Level und sammelt Münzen und Sterne gemeinsam. Wer zurückbleibt, fliegt auf Knopfdruck in einer Blase zum anderen.</p>
+      <div class="players">
+        ${[0, 1].map((i) => {
+          const f = figureById(p[FIGURE_KEY[i]]);
+          const d = devices[i];
+          const kind = d === 'pad0' ? padKindAt(0) : d === 'pad1' ? padKindAt(1) : null;
+          return html`<div class="player-panel">
+            <h3>Spieler ${i + 1}</h3>
+            ${stepper(i, 'figure', f.name, html` <small>${f.about}</small>`)}
+            ${stepper(i, 'device', DEVICE_NAMES[d], html` <small>Blase: ${bubbleButton(d, kind)}</small>`)}
+            <div class="toggle"><button class="${p[ASSIST_KEY[i]] ? 'sel' : ''}" data-a="assist" data-id="${i}">Hilfemodus: ${p[ASSIST_KEY[i]] ? 'an' : 'aus'}</button></div>
+          </div>`;
+        })}
+      </div>
+      <p class="hint">${ASSIST_HINT}${pads < 2 ? html`<br />Gamepads erscheinen hier, sobald daran eine Taste gedrückt wurde.` : ''}</p>
+      <button class="big" data-a="adventure" autofocus>Abenteuer</button>
+      <button class="big" data-a="timetrial">Zeitjagd</button>
+      <div class="row"><button data-a="back">Zurück</button></div>
+    </div>`);
+  const who = (el: HTMLElement) => (el.dataset.id === '1' ? 1 : 0);
+  const figure = (step: 1 | -1) => (el: HTMLElement) => {
+    const key = FIGURE_KEY[who(el)];
+    const at = FIGURES.findIndex((f) => f.id === figureById(p[key]).id);
+    p[key] = FIGURES[(at + step + FIGURES.length) % FIGURES.length].id;
+    app.savePrefs();
+    showCoop(app);
+  };
+  const device = (step: 1 | -1) => (el: HTMLElement) => {
+    app.devices = cycleDevice(devices, who(el), step, pads);
+    showCoop(app);
+  };
+  app.bind({
+    figurePrev: figure(-1),
+    figureNext: figure(1),
+    devicePrev: device(-1),
+    deviceNext: device(1),
+    assist: (el) => {
+      const key = ASSIST_KEY[who(el)];
+      p[key] = !p[key];
+      app.savePrefs();
+      showCoop(app);
+    },
+    adventure: () => app.showWorld('adventure'),
+    timetrial: () => app.showWorld('timetrial'),
+    back: () => app.showMain(),
+  });
+}
+
 /** Level choice of world 1 (the hub with portals follows in M4). */
 export function showWorld(app: App, mode: GameMode) {
   const world = WORLDS[0];
   const prog = loadProgress();
   app.setScreen('world', html`
     <div class="menu panel wide">
-      <h2>${mode === 'timetrial' ? 'Zeitjagd' : 'Abenteuer'} · Welt 1 „${world.name}“</h2>
+      <h2>${app.coop ? 'Zu zweit · ' : ''}${mode === 'timetrial' ? 'Zeitjagd' : 'Abenteuer'} · Welt 1 „${world.name}“</h2>
       <p class="hint">${mode === 'timetrial'
         ? 'Auf Zeit bis zum Ziel – die Zeit kommt in die Rangliste.'
         : 'Jedes Level hat 4 Sterne: Ziel, 100 Münzen, 8 rote Münzen und einen geheimen Stern.'}</p>
@@ -95,12 +165,18 @@ export function showWorld(app: App, mode: GameMode) {
         })}
       </div>
       ${app.debug ? html`<button class="big secondary" data-a="test">Testgelände</button>` : ''}
+      ${app.coop ? '' : html`<div class="opts"><div class="toggle"><button class="${app.prefs.assist ? 'sel' : ''}" data-a="assist">Hilfemodus: ${app.prefs.assist ? 'an' : 'aus'}</button></div><span class="hint">${ASSIST_HINT}</span></div>`}
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);
   app.bind({
+    assist: () => {
+      app.prefs.assist = !app.prefs.assist;
+      app.savePrefs();
+      showWorld(app, mode);
+    },
     play: (el) => app.startLevel(LEVELS[el.dataset.id!], mode),
     test: () => app.startLevel(LEVELS.test, mode),
-    back: () => app.showMain(),
+    back: () => (app.coop ? app.showCoop() : app.showMain()),
   });
 }
 
@@ -109,12 +185,15 @@ export function showResults(app: App, r: RunResult, before: readonly string[]) {
   const lv = r.level;
   const world = WORLDS.find((w) => w.levels.includes(lv));
   const next = world?.levels[world.levels.indexOf(lv) + 1];
-  const medal = lv.par ? (r.timeMs <= lv.par.gold ? 'gold' : r.timeMs <= lv.par.silver ? 'silver' : 'bronze') : null;
-  const ranked = r.mode === 'timetrial' && lv.kind !== 'test';
+  const medal = lv.par && !r.assist ? (r.timeMs <= lv.par.gold ? 'gold' : r.timeMs <= lv.par.silver ? 'silver' : 'bronze') : null;
+  // the assist mode has a board per level, but none for bosses
+  const noBoard = r.assist && lv.kind === 'boss';
+  const ranked = r.mode === 'timetrial' && lv.kind !== 'test' && !noBoard;
+  const team = r.players > 1;
   app.setScreen('results', html`
     <div class="menu panel overlay results-panel">
       <h2>Geschafft!</h2>
-      <div class="result-level">${lv.name}</div>
+      <div class="result-level">${lv.name}${team ? ' · zu zweit' : ''}${r.assist ? ' · Hilfemodus' : ''}</div>
       <div class="result-time ${medal ?? ''}">${formatTime(r.timeMs / 1000)}${medal ? html` <small>${medal === 'gold' ? 'Gold' : medal === 'silver' ? 'Silber' : 'Bronze'}</small>` : ''}</div>
       <table class="results">
         <tr><td>Münzen</td><td>${r.coins}</td></tr>
@@ -124,10 +203,10 @@ export function showResults(app: App, r: RunResult, before: readonly string[]) {
       </table>
       ${ranked ? html`
         <div class="submit-row">
-          <input type="text" maxlength="16" data-k="name" value="${app.prefs.name}" aria-label="Name" />
+          <input type="text" maxlength="16" data-k="name" value="${team ? app.prefs.team : app.prefs.name}" aria-label="Name" />
           <button data-a="submit">In Rangliste eintragen</button>
         </div>
-        <div class="lb-info" data-k="info"></div>` : ''}
+        <div class="lb-info" data-k="info"></div>` : r.mode === 'timetrial' && noBoard ? html`<p class="hint">Im Hilfemodus gibt es für Bosse keine Rangliste.</p>` : ''}
       ${next ? html`<button class="big" data-a="next" autofocus>Weiter: ${next.name}</button>` : ''}
       <button class="big ${next ? 'secondary' : ''}" data-a="again" ${next ? '' : html`autofocus`}>Nochmal</button>
       <button class="big secondary" data-a="world">Levelauswahl</button>
@@ -143,14 +222,14 @@ export function showResults(app: App, r: RunResult, before: readonly string[]) {
     submit: (el) => {
       const name = app.ui.querySelector<HTMLInputElement>('[data-k="name"]')!.value.trim().slice(0, 16);
       if (!name || !info) return;
-      app.prefs.name = name;
+      app.prefs[team ? 'team' : 'name'] = name;
       app.savePrefs();
       (el as HTMLButtonElement).disabled = true;
       const kind = lv.kind === 'boss' ? 'boss' : 'level';
-      const entry = (board: string, timeMs: number): LeaderboardSubmission => ({ board, name, timeMs, coins: r.coins, hits: r.hits, mode: 'solo' });
+      const entry = (board: string, timeMs: number): LeaderboardSubmission => ({ board, name, timeMs, coins: r.coins, hits: r.hits, mode: team ? 'split' : 'solo' });
       // the main board, plus "any star" for levels (the time to the first star)
-      const entries = [entry(`${kind}:${lv.id}`, r.timeMs)];
-      if (kind === 'level' && r.firstStarMs > 0) entries.push(entry(`level:${lv.id}:any`, r.firstStarMs));
+      const entries = [entry(`${kind}:${lv.id}${r.assist ? ':assist' : ''}`, r.timeMs)];
+      if (!r.assist && kind === 'level' && r.firstStarMs > 0) entries.push(entry(`level:${lv.id}:any`, r.firstStarMs));
       fetch('/api/leaderboard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ entries }) })
         .then((res) => (res.ok ? (res.json() as Promise<{ ranks: number[] }>) : Promise.reject(new Error(String(res.status)))))
         .then(({ ranks }) => (info.textContent = ranks[0] > 0 ? `Eingetragen – Platz ${ranks[0]}!` : 'Nicht eingetragen (Zeit unplausibel).'))
@@ -181,9 +260,12 @@ export function showControls(app: App, back: () => void = () => app.showMain()) 
         <tr><td>Schlag · halten und loslassen = Wirbel</td><td>${k('F')} / linke Maustaste</td><td>□</td><td>X</td></tr>
         <tr><td>Schild (halten) <small>– wirft Schüsse zurück</small></td><td>${k('E')}</td><td>△</td><td>Y</td></tr>
         <tr><td>Zielerfassung <small>(ab Welt 3)</small></td><td>${k('Tab')} / rechte Maustaste</td><td>L1</td><td>LB</td></tr>
+        <tr><td>Zu zweit: in der Blase zum anderen</td><td>${k('Tab')}</td><td>L1</td><td>LB</td></tr>
         <tr><td>Kamera hinter Spidi</td><td>${k('R')}</td><td>R1</td><td>RB</td></tr>
         <tr><td>Pause</td><td>${k('Esc')} / ${k('P')}</td><td>Start</td><td>Start</td></tr>
       </table>
+      <p class="hint">Zu zweit an einer Tastatur – links: ${k('W')} ${k('A')} ${k('S')} ${k('D')} und die Tasten oben; rechts: Pfeiltasten, ${k('Enter')} springen, ${k('-')} stampfen, ${k('Shift rechts')} Rolle, ${k(',')} Schlag, ${k('.')} Schild, ${k('Rücktaste')} Blase
+      (oder Ziffernblock: ${k('0')} springen, ${k('1')} Schlag, ${k('2')} stampfen, ${k('3')} Rolle, ${k('5')} Schild, ${k('Enter')} Blase).</p>
       <p class="hint">${pad ? `Gamepad erkannt (${pad === 'playstation' ? 'PlayStation' : 'Xbox / Standard'}).` : 'Kein Gamepad erkannt – eine Taste am Gamepad drücken, dann erscheint es hier.'}
       In den Menüs: Steuerkreuz wählt, ✕ / A bestätigt, ○ / B geht zurück.</p>
       <div class="opts">

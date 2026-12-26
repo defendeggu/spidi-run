@@ -1,13 +1,14 @@
 import type { LevelDef } from '@spidi/shared';
 import { audio } from '../audio/audio';
-import { Game, type GameMode, type RunResult } from '../game';
-import { input } from '../input/input';
+import { Game, type GameMode, type PlayerSetup, type RunResult } from '../game';
+import { usableDevices, type Device } from '../input/devices';
+import { gamepads, input } from '../input/input';
 import { isTouchDevice, TouchControls } from '../input/touch';
 import { Backdrop } from './backdrop';
 import { html, setHtml, type SafeHtml } from './html';
 import { MenuNav } from './menuNav';
-import { showControls, showCredits, showFigures, showLeaderboard, showMain, showResults, showWorld } from './menus';
-import { savePrefs } from './prefs';
+import { showControls, showCoop, showCredits, showFigures, showLeaderboard, showMain, showResults, showWorld } from './menus';
+import { ASSIST_KEY, FIGURE_KEY, savePrefs } from './prefs';
 import { loadProgress, recordRun } from './progress';
 
 /**
@@ -23,6 +24,12 @@ export class App {
   readonly debug = /[?&]debug=1\b/.test(location.search);
   readonly nav: MenuNav;
   game: Game | null = null;
+  /** two players in split screen */
+  coop = false;
+  /** split screen on a tablet: gamepads or a keyboard play, but pausing works by touch */
+  private pauseButton: HTMLButtonElement | null = null;
+  /** devices of the two players (empty = nobody has chosen yet) */
+  devices: Device[] = [];
   screen = '';
 
   constructor() {
@@ -31,6 +38,8 @@ export class App {
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
     this.nav = new MenuNav(this.ui, () => this.screen !== 'game');
+    // a gamepad that is plugged in while the players choose their devices
+    for (const e of ['gamepadconnected', 'gamepaddisconnected']) window.addEventListener(e, () => this.screen === 'coop' && this.showCoop());
     this.showMain();
   }
 
@@ -57,6 +66,7 @@ export class App {
   showMain() { showMain(this); }
   showControls() { showControls(this); }
   showCredits() { showCredits(this); }
+  showCoop() { showCoop(this); }
   showFigures() { showFigures(this); }
   showLeaderboard() { showLeaderboard(this); }
   showWorld(mode: GameMode) { showWorld(this, mode); }
@@ -67,7 +77,11 @@ export class App {
     this.backdrop.hide();
     this.game?.dispose();
     const before = loadProgress().stars[level.id] ?? [];
-    const game = new Game(this.hudLayer, { level, debug: this.debug, mode, before, figure: this.prefs.figure });
+    const devices = usableDevices(this.devices, gamepads().length);
+    const players: PlayerSetup[] = (this.coop ? [0, 1] : [0]).map((i) => ({
+      figure: this.prefs[FIGURE_KEY[i]], assist: this.prefs[ASSIST_KEY[i]], device: this.coop ? devices[i] : undefined,
+    }));
+    const game = new Game(this.hudLayer, { level, debug: this.debug, mode, before, players });
     this.game = game;
     this.ui.className = 'hidden';
     this.ui.innerHTML = '';
@@ -75,10 +89,21 @@ export class App {
     // phones and tablets: on-screen controls, fullscreen, no page scrolling
     input.touch?.dispose();
     input.touch = null;
-    if (isTouchDevice()) {
+    this.hudLayer.classList.remove('touch-on');
+    if (isTouchDevice() && !this.coop) {
       input.touch = new TouchControls(this.hudLayer);
       this.hudLayer.classList.add('touch-on');
       document.documentElement.requestFullscreen?.().catch(() => {});
+    }
+    this.pauseButton?.remove();
+    this.pauseButton = null;
+    if (isTouchDevice() && this.coop) {
+      const b = (this.pauseButton = document.createElement('button'));
+      b.className = 'touch-mini split-pause';
+      b.textContent = '❚❚';
+      b.setAttribute('aria-label', 'Pause');
+      b.addEventListener('click', () => this.pause());
+      this.hudLayer.appendChild(b);
     }
     game.onPause = () => this.pause();
     game.onFinish = (r) => this.finished(r);
@@ -88,7 +113,8 @@ export class App {
   private finished(r: RunResult) {
     input.releasePointer();
     const before = loadProgress().stars[r.level.id] ?? [];
-    recordRun(r.level.id, r.stars, r.timeMs);
+    // times of the assist mode have their own ranking and are no personal best
+    recordRun(r.level.id, r.stars, r.assist ? null : r.timeMs);
     showResults(this, r, before);
     this.ui.classList.add('dim');
   }
@@ -138,6 +164,8 @@ export class App {
     input.touch?.dispose();
     input.touch = null;
     this.hudLayer.classList.remove('touch-on');
+    this.pauseButton?.remove();
+    this.pauseButton = null;
     this.showMain();
   }
 }

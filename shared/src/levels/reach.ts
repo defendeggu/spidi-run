@@ -19,7 +19,7 @@ export interface ReachResult {
   minTimeMs: number;
 }
 
-interface Node extends Surface {
+export interface Node extends Surface {
   /** a ride on a moving platform: neighbouring stops and the platform's speed */
   ride?: { to: number; speed: number }[];
   /** launch speed of a spring on this surface, and where it stands */
@@ -40,13 +40,13 @@ function gap(a: Surface, b: Surface) {
   return Math.hypot(dx, dz);
 }
 
-function pointGap(p: { x: number; z: number }, b: Surface) {
+export function pointGap(p: { x: number; z: number }, b: Surface) {
   const dx = Math.max(0, b.x0 - p.x, p.x - b.x1);
   const dz = Math.max(0, b.z0 - p.z, p.z - b.z1);
   return Math.hypot(dx, dz);
 }
 
-function closest(b: Surface, p: { x: number; z: number }) {
+export function closest(b: Surface, p: { x: number; z: number }) {
   return { x: Math.min(b.x1, Math.max(b.x0, p.x)), z: Math.min(b.z1, Math.max(b.z0, p.z)) };
 }
 
@@ -63,7 +63,8 @@ function standable(level: LevelDef): Surface[] {
   return levelSurfaces(level).filter((s) => !covers.some((c) => Math.abs(c.y0 - s.y) < 1e-6 && c.x0 <= s.x0 && c.x1 >= s.x1 && c.z0 <= s.z0 && c.z1 >= s.z1));
 }
 
-export function reachLevel(level: LevelDef, t: Tuning = DEFAULT_TUNING): ReachResult {
+/** All places to stand on, with the rides of the platforms and the springs. */
+export function reachNodes(level: LevelDef): Node[] {
   const nodes: Node[] = standable(level);
   for (const p of entitiesOf(level, 'platform')) {
     const first = nodes.length;
@@ -80,21 +81,34 @@ export function reachLevel(level: LevelDef, t: Tuning = DEFAULT_TUNING): ReachRe
     const n = top(nodes, s.at);
     if (n >= 0) (nodes[n].spring ??= []).push({ at: s.at, power: s.power ?? 15 });
   }
+  return nodes;
+}
 
-  const rise = t.jumpHeight * SAFETY;
+/** How Spidi gets from one surface to another without a ride, null if he does not. */
+export function crossing(a: Node, b: Node, t: Tuning): 'walk' | 'jump' | 'spring' | null {
+  const dy = b.y - a.y;
+  const g = gap(a, b);
+  if (g <= 0.05 && dy <= t.stepHeight) return 'walk';
+  if (dy <= t.jumpHeight * SAFETY && g <= jumpReach(t, t.jumpHeight, dy)) return 'jump';
+  for (const s of a.spring ?? []) {
+    const h = ((s.power * s.power) / (2 * t.gravityUp)) * SAFETY;
+    if (dy <= h && pointGap({ x: s.at[0], z: s.at[2] }, b) <= jumpReach(t, h, dy, t.walkSpeed)) return 'spring';
+  }
+  return null;
+}
+
+/** Can an item at p be touched by somebody standing on n (with a jump)? */
+export function touches(n: Surface, p: V3, t: Tuning) {
+  const dy = p[1] - n.y;
+  return dy >= -0.5 && dy <= t.jumpHeight * SAFETY + PLAYER_HEIGHT && pointGap({ x: p[0], z: p[2] }, n) <= ITEM_MARGIN;
+}
+
+export function reachLevel(level: LevelDef, t: Tuning = DEFAULT_TUNING): ReachResult {
+  const nodes = reachNodes(level);
   const maxSpeed = Math.max(t.runSpeed, t.rollSpeed, t.diveSpeed);
   /** time from a to b (s) and where Spidi lands, or null if he cannot get there */
   const edge = (a: Node, b: Node, from: { x: number; z: number }): { cost: number; entry: { x: number; z: number } } | null => {
-    const dy = b.y - a.y;
-    const g = gap(a, b);
-    let ok = (g <= 0.05 && dy <= t.stepHeight) || (dy <= rise && g <= jumpReach(t, t.jumpHeight, dy));
-    if (!ok && a.spring) {
-      for (const s of a.spring) {
-        const h = ((s.power * s.power) / (2 * t.gravityUp)) * SAFETY;
-        if (dy <= h && pointGap({ x: s.at[0], z: s.at[2] }, b) <= jumpReach(t, h, dy, t.walkSpeed)) ok = true;
-      }
-    }
-    if (!ok) return null;
+    if (!crossing(a, b, t)) return null;
     const entry = closest(b, from);
     return { cost: Math.hypot(entry.x - from.x, entry.z - from.z) / maxSpeed, entry };
   };
@@ -133,11 +147,7 @@ export function reachLevel(level: LevelDef, t: Tuning = DEFAULT_TUNING): ReachRe
   const reachItem = (p: V3) => {
     let best = Infinity;
     nodes.forEach((n, i) => {
-      if (time[i] === Infinity) return;
-      const dy = p[1] - n.y;
-      if (dy < -0.5 || dy > rise + PLAYER_HEIGHT) return;
-      const g = pointGap({ x: p[0], z: p[2] }, n);
-      if (g > ITEM_MARGIN) return;
+      if (time[i] === Infinity || !touches(n, p, t)) return;
       const at = closest(n, { x: p[0], z: p[2] });
       best = Math.min(best, time[i] + Math.hypot(at.x - entry[i].x, at.z - entry[i].z) / maxSpeed);
     });

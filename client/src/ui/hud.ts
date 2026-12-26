@@ -1,4 +1,4 @@
-import { RED_COINS, STAR_NAMES, type LevelDef, type Sim, type StarId } from '@spidi/shared';
+import { maxHealth, RED_COINS, STAR_NAMES, type LevelDef, type Sim, type StarId } from '@spidi/shared';
 import { html, setHtml } from './html';
 
 /** Stars a level offers, in HUD order. */
@@ -18,6 +18,7 @@ export class Hud {
   private stars: HTMLElement;
   private time: HTMLElement;
   private msg: HTMLElement;
+  private hintEl: HTMLElement;
   private msgUntil = 0;
   private last = '';
   private starIds: StarId[];
@@ -28,6 +29,8 @@ export class Hud {
     hint: string,
     /** stars from earlier runs */
     private before: readonly StarId[],
+    /** which player it belongs to */
+    private player = 0,
   ) {
     this.starIds = levelStars(level);
     this.root.className = 'hud run-hud';
@@ -40,7 +43,7 @@ export class Hud {
       </div>
       <div class="hud-tr"><div class="hud-stars" data-h="stars"></div><div class="hud-time" data-h="time">0:00.0</div></div>
       <div class="hud-msg" data-h="msg"></div>
-      <div class="hud-hint">${hint}</div>`);
+      <div class="hud-hint" data-h="hint">${hint}</div>`);
     const q = (k: string) => this.root.querySelector<HTMLElement>(`[data-h="${k}"]`);
     this.hearts = q('hearts')!;
     this.coins = q('coins')!;
@@ -48,12 +51,13 @@ export class Hud {
     this.stars = q('stars')!;
     this.time = q('time')!;
     this.msg = q('msg')!;
+    this.hintEl = q('hint')!;
     parent.appendChild(this.root);
   }
 
   update(sim: Sim, timeText: string, now: number) {
-    const p = sim.players[0];
-    const max = sim.tuning.maxHealth;
+    const p = sim.players[this.player];
+    const max = maxHealth(p, sim.tuning);
     const key = `${p.health}/${max}|${sim.run.coins}|${sim.run.redCoins}|${sim.run.stars.join()}`;
     if (key !== this.last) {
       this.last = key;
@@ -79,6 +83,13 @@ export class Hud {
     this.msg.textContent = text;
     this.msg.classList.add('show');
     this.msgUntil = now + seconds * 1000;
+  }
+
+  /** The line at the bottom; `strong` = an offer worth noticing. */
+  hint(text: string, strong = false) {
+    if (this.hintEl.textContent === text) return;
+    this.hintEl.textContent = text;
+    this.hintEl.classList.toggle('strong', strong);
   }
 
   dispose() {
