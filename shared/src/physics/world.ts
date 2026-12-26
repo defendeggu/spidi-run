@@ -20,7 +20,8 @@ export function initPhysics(): Promise<void> {
 export type DebugShape =
   | { kind: 'box'; id: number; at: Vec3; half: Vec3; rot: Quat; dynamic: boolean }
   | { kind: 'hull'; id: number; points: Vec3[] }
-  | { kind: 'cylinder'; id: number; at: Vec3; halfHeight: number; radius: number };
+  | { kind: 'cylinder'; id: number; at: Vec3; halfHeight: number; radius: number }
+  | { kind: 'mesh'; id: number; vertices: Float32Array; indices: Uint32Array };
 
 export interface CharacterOptions {
   radius: number;
@@ -112,6 +113,7 @@ export class PhysicsWorld {
   private ids = new Map<number, number>();
   private kinematic = new Map<number, RAPIER.Collider>();
   private colliders = new Map<number, RAPIER.Collider>();
+  private invisible = new Set<number>();
   readonly shapes: DebugShape[] = [];
   private nextId = 0;
 
@@ -154,6 +156,17 @@ export class PhysicsWorld {
   addCylinder(at: Vec3, halfHeight: number, radius: number): number {
     const id = this.register(this.world.createCollider(RAPIER.ColliderDesc.cylinder(halfHeight, radius).setTranslation(at.x, at.y, at.z)));
     this.shapes.push({ kind: 'cylinder', id, at: { ...at }, halfHeight, radius });
+    return id;
+  }
+
+  /**
+   * Static triangle mesh (natural ground); returns its collider id. An invisible one blocks characters
+   * but no rays, so the camera, shadows and enemies do not notice it.
+   */
+  addMesh(vertices: Float32Array, indices: Uint32Array, invisible = false): number {
+    const id = this.register(this.world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices)));
+    if (invisible) this.invisible.add(id);
+    this.shapes.push({ kind: 'mesh', id, vertices, indices });
     return id;
   }
 
@@ -210,7 +223,7 @@ export class PhysicsWorld {
 
   /** Distance along the ray to the first hit, ignoring characters; null if nothing within `max`. */
   castRay(from: Vec3, dir: Vec3, max: number, ignore?: Character): number | null {
-    const hit = this.world.castRay(new RAPIER.Ray(from, dir), max, true, undefined, undefined, ignore?.collider, undefined, (c) => this.isLevel(c));
+    const hit = this.world.castRay(new RAPIER.Ray(from, dir), max, true, undefined, undefined, ignore?.collider, undefined, (c) => this.isLevel(c) && !this.invisible.has(this.idOf(c)));
     return hit ? hit.timeOfImpact : null;
   }
 

@@ -1,6 +1,6 @@
 import { BTN } from '@spidi/shared';
 import { loadPrefs } from '../ui/prefs';
-import { isPlayStation, readPad, type PadKind, type PadState } from './padMapping';
+import { circleToSquare, isPlayStation, readPad, type PadKind, type PadState } from './padMapping';
 import type { TouchControls } from './touch';
 
 /** Keyboard layout of player 1 (concept 5.1). Ctrl is left out: Ctrl+W would close the browser tab. */
@@ -200,10 +200,13 @@ class InputManager {
       if (t.consume('pause')) pause = true;
     }
 
-    const len = Math.hypot(moveX, moveY);
-    if (len > 1) {
-      moveX /= len;
-      moveY /= len;
+    if (this.prefs.steering === 'arcade') ({ x: moveX, y: moveY } = circleToSquare(moveX, moveY));
+    else {
+      const len = Math.hypot(moveX, moveY);
+      if (len > 1) {
+        moveX /= len;
+        moveY /= len;
+      }
     }
     return { moveX, moveY, camX, camY, held, tapped: this.latched, camBehind, pause, usesPad };
   }

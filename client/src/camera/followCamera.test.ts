@@ -60,4 +60,23 @@ describe('follow camera', () => {
     for (let i = 0; i < 120; i++) cam.update(1 / 60, still(), none, () => null);
     expect(cam.dist).toBeCloseTo(CAMERA_TUNING.distance);
   });
+
+  it('chase mode (arcade steering) stays behind the facing, also when standing', () => {
+    const cam = new FollowCamera(still());
+    cam.chase = true;
+    const turned: FollowTarget = { ...still(), yaw: 1.5 };
+    for (let i = 0; i < 120; i++) cam.update(1 / 60, turned, none, null);
+    expect(cam.yaw).toBeCloseTo(1.5, 2);
+  });
+
+  it('chase mode waits after manual camera input', () => {
+    const cam = new FollowCamera(still());
+    cam.chase = true;
+    cam.update(1 / 60, still(), { camX: -0.5, camY: 0, behind: false }, null);
+    const yaw = cam.yaw;
+    for (let i = 0; i < Math.floor(CAMERA_TUNING.chaseDelay * 60) - 2; i++) cam.update(1 / 60, still(), none, null);
+    expect(cam.yaw).toBeCloseTo(yaw, 6);
+    for (let i = 0; i < 120; i++) cam.update(1 / 60, still(), none, null);
+    expect(cam.yaw).toBeCloseTo(0, 2);
+  });
 });

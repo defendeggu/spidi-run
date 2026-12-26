@@ -6,18 +6,20 @@ Touch, Docker und permanente Rangliste. Gameplay im Geist von *Super Mario 64* m
 
 Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md).
 
-![Hauptmenü](docs/menu.png)
+![Hauptmenü](docs/menu.jpg)
 
-## Stand: Version 0.4.0 (Meilensteine M2 und M3)
+## Stand: Version 0.5.0
 
-**Welt 1 „Klötzchen-Wiese“** ist spielbar: drei Levels und der Boss.
+**Welt 1 „Klötzchen-Wiese“** ist spielbar: fünf Levels und der Boss.
 
 | Level | Inhalt |
 | --- | --- |
+| Alpweg | Ein Weg durch die Hügel, ohne Abgrund: Bach, Teich mit Insel, Lichtung mit Feder |
 | Inselsprung | Schwebende Inseln, Brücke, Feder zu den Wolken, bewegliche Plattform, Rampe zum Ziel |
+| Bachtobel | Ein Weg bergab, ohne Abgrund: Weggabelung, zwei Brücken, Geheimnis am Bachlauf |
 | Brückenweg | Lange Brücke, Holzstufen, Stachler und Schützen, Geheiminsel unter der Brücke |
 | Wolkenturm | Spirale aus Baumstümpfen um einen Riesenstumpf, Wolkenpfad zur Wolkeninsel |
-| Königshügel | Boss **König Wackler** auf der Baumstumpf-Arena |
+| Königshügel | Boss **König Wackler** auf seinem Grashügel |
 
 Jedes Level hat 4 Sterne: Ziel, 100 Münzen, 8 rote Münzen und einen geheimen Stern. Dazu Herzen (3, Abgrund
 kostet eines, ohne Herzen zurück zum Checkpoint), Kisten, Federn und Checkpoints. Die Zeitjagd trägt Zeiten in
@@ -25,8 +27,13 @@ die Rangliste ein.
 
 | | |
 | --- | --- |
-| ![Inselsprung von oben](docs/inselsprung.png) | ![Wolkenturm von oben](docs/wolkenturm.png) |
-| ![König Wackler](docs/koenig-wackler.png) | ![Testgelände von oben](docs/testgelaende.png) |
+| ![Alpweg](docs/alpweg.jpg) | ![Bachtobel](docs/bachtobel.jpg) |
+| ![Inselsprung](docs/inselsprung.jpg) | ![König Wackler](docs/koenig-wackler.jpg) |
+
+**Figuren** (Hauptmenü → *Figur*): Spidi, der Skirennfahrer im Käse-Dress, Murmeltier Murmeli, Alpkuh Lotti,
+Roboter Blechbert, Schneemann Flöckli und die Kugel. Alle sind gleich schnell und springen gleich hoch.
+
+![Alle Figuren](docs/figuren.jpg)
 
 **Bewegungen**: Laufen und Rennen (analog), Sprung (kurz = niedrig, halten = hoch), Doppel- und Dreifachsprung
 (direkt nach der Landung wieder springen), Stampfer in der Luft, Rolle am Boden, Hechtsprung in der Luft.
@@ -58,7 +65,8 @@ npm run build      # danach: npm start → http://localhost:8091
 
 | Aktion | PlayStation | Xbox | Tastatur / Maus |
 | --- | --- | --- | --- |
-| Bewegen | linker Stick / Steuerkreuz | linker Stick / D-Pad | `W A S D` / Pfeiltasten |
+| Vorwärts (geradeaus) / rückwärts | linker Stick / Steuerkreuz ↑ ↓ | linker Stick / D-Pad ↑ ↓ | `W` `S` / ↑ ↓ |
+| Lenken (zusammen mit vorwärts, im Stand drehen) | linker Stick / Steuerkreuz ← → | linker Stick / D-Pad ← → | `A` `D` / ← → |
 | Kamera drehen | rechter Stick | rechter Stick | Maus (ins Bild klicken) oder `J L I K` |
 | Springen | ✕ | A | `Leertaste` |
 | Stampfen (in der Luft) | L2 / R2 | LT / RT | `Q` / `C` |
@@ -67,6 +75,10 @@ npm run build      # danach: npm start → http://localhost:8091
 | Schild (halten) | △ | Y | `E` |
 | Kamera hinter Spidi | R1 | RB | `R` |
 | Pause | Start | Start | `Esc` / `P` |
+
+Standard ist die **Arcade-Lenkung** wie in einem Rennspiel: vorwärts läuft immer geradeaus in Blickrichtung,
+links/rechts lenkt, die Kamera bleibt hinter Spidi. Unter *Steuerung* lässt sich auf die klassische,
+kamerabezogene Lenkung umschalten.
 
 Zielerfassung (L1 / LB / `Tab`) ist belegt und bekommt ihre Funktion in Welt 3. Stampfen liegt nicht auf `Strg`, weil `Strg`+`W` den
 Browser-Tab schliessen würde. Im Menü: Steuerkreuz wählt, ✕ / A bestätigt, ○ / B zurück.
@@ -86,6 +98,8 @@ Auf Handy und Tablet erscheinen Touch-Knöpfe (quer halten).
 
 Levels sind TypeScript-Dateien in `shared/src/levels/` (Format: `shared/src/levelSchema.ts`, Hilfen in `build.ts`).
 Bausteine liegen auf einem 1-m-Raster: `['grass', x, y, z, drehung, { w, h, d }]` mit (x, y, z) als Ecke.
+Levels mit Weg beschreiben ihr Gelände in `terrain`: Stützpunkte `[x, y, z, Breite]` für Wege, dazu Bäche und
+Teiche (`terrain.ts`, Beispiel `w1-l4-alpweg.ts`). `T.at(s, seite)` liefert die Stelle nach `s` Metern Weg.
 Nach jeder Änderung `npm test`: Die Tests prüfen das Format, ob jeder Stern und jede rote Münze erreichbar ist,
 und ein Bot spielt jedes Level bis zum Ziel (`shared/src/levels/playthrough.test.ts` – Route anpassen, wenn sich
 der Weg ändert).
@@ -96,9 +110,9 @@ der Weg ändert).
 shared/src/   Spiellogik ohne DOM: sim/ (60-Hz-Simulation, Sammeln, Kampf), physics/ (Rapier-Kapselung),
               player/ (Zustandsmaschine, tuning.ts, Eingaben), enemies/ (Gegner, Boss),
               levels/ (Welt 1, Testgelände, Validierung, Erreichbarkeit), levelSchema.ts, blocks.ts, leaderboard.ts
-client/src/   camera/ (Verfolgerkamera), input/ (Gamepad, Tastatur/Maus, Touch), render/ (Level, Objekte,
-              Gegner, Spidi), ui/ (Menüs, HUD, Debug-Overlay, html.ts), audio/, game.ts (Spielschleife)
-client/public/cc0/   Kenney-Modelle (CC0, siehe CREDITS.md)
+client/src/   camera/ (Verfolgerkamera), input/ (Gamepad, Tastatur/Maus, Touch), render/ (Level, Gelände,
+              Himmel, Objekte, Gegner, figures/ = Spielfiguren, skier/ = Skirennfahrer), ui/ (Menüs, HUD, Debug-Overlay, html.ts), audio/, game.ts (Spielschleife)
+client/public/cc0/   Kenney-Modelle (CC0): Vorlage für die Kollisionsformen der Deko, nicht mehr angezeigt
 scripts/      fetch-assets.mjs, footprints.mjs
 server/src/   app.ts (HTTP, Statik, CSP, Rangliste), leaderboard.ts
 ```
@@ -108,5 +122,5 @@ ergeben überall denselben Zustand – Grundlage für Geister-Replays und Rangli
 
 ## Lizenz
 
-Code MIT. Modelle: Kenney Nature Kit (CC0, `client/public/cc0/CREDITS.md`). Spidi Run ist ein unabhängiges Fan-Projekt; Super Mario und Zelda sind Marken von Nintendo,
+Code MIT, Grafik prozedural (Skirennfahrer aus Spidi Ski, MIT). Masse der Deko: Kenney Nature Kit (CC0, `client/public/cc0/CREDITS.md`). Spidi Run ist ein unabhängiges Fan-Projekt; Super Mario und Zelda sind Marken von Nintendo,
 es besteht keine Verbindung zu Nintendo.

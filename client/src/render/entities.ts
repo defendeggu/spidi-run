@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { DT, type EnemyKind, type Sim, type StarId } from '@spidi/shared';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { EnemyModel, BossModel } from './enemies';
+import { boxUv, merge } from './geometry';
+import { surface, surfaceMaterial } from './textures';
 
 /** A five-pointed star, extruded. */
 function starGeometry(r = 0.55) {
@@ -13,7 +16,7 @@ function starGeometry(r = 0.55) {
     else s.moveTo(x, y);
   }
   s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 1 });
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.07, bevelSegments: 4 });
   g.center();
   return g;
 }
@@ -23,31 +26,60 @@ function heartGeometry() {
   s.moveTo(0, -0.3);
   s.bezierCurveTo(-0.45, 0.0, -0.32, 0.38, 0, 0.18);
   s.bezierCurveTo(0.32, 0.38, 0.45, 0.0, 0, -0.3);
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 });
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 4 });
   g.center();
   return g;
 }
 
-function crateTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#c98d4b';
-  g.fillRect(0, 0, 64, 64);
-  g.fillStyle = '#8e5a2b';
-  g.fillRect(0, 0, 64, 7);
-  g.fillRect(0, 57, 64, 7);
-  g.fillRect(0, 0, 7, 64);
-  g.fillRect(57, 0, 7, 64);
-  g.save();
-  g.translate(32, 32);
-  g.rotate(Math.PI / 4);
-  g.fillRect(-40, -4, 80, 8);
-  g.restore();
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.magFilter = THREE.NearestFilter;
-  return t;
+/** A thick coin: raised rim and a star on both faces. */
+function coinGeometry() {
+  const r = 0.32, profile = [[0, 0.028], [0.235, 0.028], [0.25, 0.05], [0.3, 0.052], [r, 0.034], [r, -0.034], [0.3, -0.052], [0.25, -0.05], [0.235, -0.028], [0, -0.028]];
+  const disc = new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 28);
+  // hard edges between the rings of the profile
+  const flat = disc.toNonIndexed();
+  flat.computeVertexNormals();
+  flat.rotateX(Math.PI / 2);
+  const star = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2, rr = i % 2 ? 0.075 : 0.17;
+    if (i) star.lineTo(Math.sin(a) * rr, Math.cos(a) * rr);
+    else star.moveTo(0, rr);
+  }
+  const relief = new THREE.ExtrudeGeometry(star, { depth: 0.09, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.012, bevelSegments: 1 });
+  relief.translate(0, 0, -0.045);
+  return merge([flat, relief]);
+}
+
+/** A crate out of boards with a frame and a diagonal brace on every side. */
+function crateGeometry() {
+  const size = surface('planks').size, parts: THREE.BufferGeometry[] = [];
+  const add = (w: number, h: number, d: number, x: number, y: number, z: number, turn = false, m?: THREE.Matrix4) => {
+    const g = boxUv(new RoundedBoxGeometry(w, h, d, 1, 0.015), size, new THREE.Vector3(x * 3 + parts.length * 0.37, y, z * 3), turn).translate(x, y, z);
+    if (m) g.applyMatrix4(m);
+    parts.push(g);
+  };
+  add(0.9, 0.9, 0.9, 0, 0, 0);
+  for (let i = 0; i < 4; i++) {
+    const m = new THREE.Matrix4().makeRotationY((i * Math.PI) / 2);
+    add(0.13, 1, 0.13, 0.435, 0, 0.435, true, m);
+    for (const y of [-0.435, 0.435]) add(0.76, 0.13, 0.1, 0, y, 0.44, false, m);
+    const tilt = m.clone().multiply(new THREE.Matrix4().makeRotationZ(i % 2 ? 0.78 : -0.78));
+    add(0.98, 0.11, 0.06, 0, 0, 0.445, false, tilt);
+  }
+  return merge(parts);
+}
+
+const FLAG = { on: '#2fc552', off: '#d8d3c8' };
+
+/** Axis of the wire of a spring. */
+class Helix extends THREE.Curve<THREE.Vector3> {
+  constructor(private r: number, private h: number, private turns: number) {
+    super();
+  }
+  override getPoint(t: number, to = new THREE.Vector3()) {
+    const a = t * this.turns * Math.PI * 2;
+    return to.set(Math.cos(a) * this.r, t * this.h, Math.sin(a) * this.r);
+  }
 }
 
 /** collected pickups shrink and rise for this long (s) */
@@ -80,10 +112,9 @@ export class EntityView {
     /** stars collected in earlier runs are drawn glassy */
     collected: readonly StarId[] = [],
   ) {
-    const coinGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.08, 20);
-    coinGeo.rotateX(Math.PI / 2);
-    const gold = new THREE.MeshLambertMaterial({ color: '#ffd23f', emissive: '#6b4b00' });
-    const red = new THREE.MeshLambertMaterial({ color: '#ff3b3b', emissive: '#5a0000' });
+    const coinGeo = coinGeometry();
+    const gold = new THREE.MeshStandardMaterial({ color: '#ffcb35', metalness: 0.45, roughness: 0.25, emissive: '#b87400', emissiveIntensity: 0.6 });
+    const red = new THREE.MeshStandardMaterial({ color: '#ff3a34', metalness: 0.35, roughness: 0.26, emissive: '#8a0806', emissiveIntensity: 0.7 });
     sim.pickups.forEach((p, i) => {
       if (p.kind === 'coin') this.coinIdx.push(i);
       else if (p.kind === 'redcoin') this.redIdx.push(i);
@@ -102,9 +133,9 @@ export class EntityView {
       let o: THREE.Mesh | null = null;
       if (p.kind === 'star') {
         const old = !!p.star && collected.includes(p.star);
-        o = new THREE.Mesh(star, new THREE.MeshLambertMaterial(old ? { color: '#8fc8ff', emissive: '#1d3b66', transparent: true, opacity: 0.6 } : { color: '#ffe066', emissive: '#a07000' }));
+        o = new THREE.Mesh(star, new THREE.MeshStandardMaterial(old ? { color: '#8fc8ff', emissive: '#1d3b66', transparent: true, opacity: 0.55, roughness: 0.05 } : { color: '#ffd23c', emissive: '#b06a00', emissiveIntensity: 0.6, metalness: 0.45, roughness: 0.18 }));
         o.scale.setScalar(1.3);
-      } else if (p.kind === 'heart') o = new THREE.Mesh(heart, new THREE.MeshLambertMaterial({ color: '#ff4d6d', emissive: '#4a0010' }));
+      } else if (p.kind === 'heart') o = new THREE.Mesh(heart, new THREE.MeshStandardMaterial({ color: '#ff3f62', emissive: '#6a0018', emissiveIntensity: 0.6, roughness: 0.15 }));
       if (!o) return;
       o.castShadow = true;
       o.position.set(p.pos.x, p.pos.y, p.pos.z);
@@ -112,27 +143,33 @@ export class EntityView {
       this.group.add(o);
     });
 
-    const metal = new THREE.MeshLambertMaterial({ color: '#c9ced6' });
-    const pad = new THREE.MeshLambertMaterial({ color: '#ff5a3c' });
+    const metal = new THREE.MeshStandardMaterial({ color: '#d4d9e0', metalness: 0.9, roughness: 0.3 });
+    const pad = new THREE.MeshStandardMaterial({ color: '#f0432a', roughness: 0.4 });
+    const padRing = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.45 });
+    const turns = 4, wire = new THREE.TubeGeometry(new Helix(0.29, 0.22, turns), turns * 20, 0.032, 7).translate(0, -0.11, 0);
     for (const s of sim.springs) {
       const g = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.1, 16), metal);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.6, 0.1, 28), metal);
       base.position.y = 0.05;
-      const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10, 1, true), new THREE.MeshLambertMaterial({ color: '#7d8590', side: THREE.DoubleSide }));
+      const coil = new THREE.Mesh(wire, metal);
       coil.position.y = 0.2;
       coil.name = 'coil';
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 16), pad);
+      const top = new THREE.Group();
       top.position.y = 0.32;
       top.name = 'top';
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.52, 0.1, 28), pad);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 8, 28).rotateX(Math.PI / 2), padRing);
+      ring.position.y = 0.045;
+      top.add(plate, ring);
       g.add(base, coil, top);
       g.position.set(s.pos.x, s.pos.y, s.pos.z);
-      g.traverse((o) => (o.castShadow = true));
+      g.traverse((o) => (o.castShadow = o.receiveShadow = true));
       this.springs.push(g);
       this.group.add(g);
     }
 
-    const crateMat = new THREE.MeshLambertMaterial({ map: crateTexture() });
-    const crateGeo = new THREE.BoxGeometry(1, 1, 1);
+    const crateMat = surfaceMaterial('planks', '#f0c08a');
+    const crateGeo = crateGeometry();
     for (const c of sim.crates) {
       const mesh = new THREE.Mesh(crateGeo, crateMat);
       mesh.position.set(c.pos.x, c.pos.y + 0.5, c.pos.z);
@@ -141,16 +178,19 @@ export class EntityView {
       this.group.add(mesh);
     }
 
-    const pole = new THREE.MeshLambertMaterial({ color: '#e8e8e8' });
+    const pole = new THREE.MeshStandardMaterial({ color: '#f4f4f2', roughness: 0.35 });
+    const knobMat = new THREE.MeshStandardMaterial({ color: '#ffc62e', metalness: 0.8, roughness: 0.25, emissive: '#6a4200', emissiveIntensity: 0.5 });
     for (const c of sim.checkpoints) {
       const g = new THREE.Group();
-      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8), pole);
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.14, 14), surfaceMaterial('rock'));
+      foot.position.y = 0.06;
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 2.2, 12), pole);
       stick.position.y = 1.1;
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.5), new THREE.MeshLambertMaterial({ color: '#b0b0b0', side: THREE.DoubleSide }));
-      flag.position.set(0.42, 1.9, 0);
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshLambertMaterial({ color: '#ffd23f' }));
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.6, 12, 3).translate(0.475, 0, 0), new THREE.MeshStandardMaterial({ color: FLAG.off, side: THREE.DoubleSide, roughness: 0.75 }));
+      flag.position.set(0.04, 1.85, 0);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), knobMat);
       knob.position.y = 2.25;
-      g.add(stick, flag, knob);
+      g.add(foot, stick, flag, knob);
       g.position.set(c.pos.x, c.pos.y, c.pos.z);
       g.traverse((o) => (o.castShadow = true));
       this.flags.push(flag);
@@ -214,8 +254,13 @@ export class EntityView {
     sim.crates.forEach((c, i) => (this.crates[i].visible = !c.broken));
     this.flags.forEach((f, i) => {
       const active = sim.run.checkpoint === i;
-      (f.material as THREE.MeshLambertMaterial).color.set(active ? '#3cd15a' : '#b0b0b0');
-      f.rotation.y = Math.sin(this.time * 3 + i) * 0.25;
+      (f.material as THREE.MeshStandardMaterial).color.set(active ? FLAG.on : FLAG.off);
+      f.rotation.y = Math.sin(this.time * 1.3 + i) * 0.2;
+      // the cloth waves, the more the farther from the pole
+      const p = f.geometry.getAttribute('position');
+      for (let k = 0; k < p.count; k++) p.setZ(k, Math.sin(p.getX(k) * 7 - this.time * 6 + i) * 0.11 * p.getX(k));
+      p.needsUpdate = true;
+      f.geometry.computeVertexNormals();
     });
 
     // phase 2 of the boss adds enemies to the simulation
@@ -223,11 +268,11 @@ export class EntityView {
     sim.enemies.forEach((e, i) => this.enemies[i].update(e, dt));
     if (this.boss && sim.boss) this.boss.update(sim.boss, dt);
 
-    this.pool(this.shots, sim.projectiles.filter((p) => p.alive).length, () => new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshLambertMaterial({ color: '#3a2d4f', emissive: '#000000' })));
+    this.pool(this.shots, sim.projectiles.filter((p) => p.alive).length, () => new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 14), new THREE.MeshStandardMaterial({ color: '#33264a', emissive: '#000000', roughness: 0.25 })));
     sim.projectiles.filter((p) => p.alive).forEach((p, i) => {
       const m = this.shots[i];
       m.position.set(p.pos.x, p.pos.y, p.pos.z);
-      (m.material as THREE.MeshLambertMaterial).emissive.set(p.reflected ? '#3ab0ff' : '#000000');
+      (m.material as THREE.MeshStandardMaterial).emissive.set(p.reflected ? '#3ab0ff' : '#000000');
     });
     const waves = sim.boss?.waves ?? [];
     this.pool(this.waves, waves.length, () => {

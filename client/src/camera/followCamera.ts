@@ -5,6 +5,7 @@ import { angleDiff, clamp, type Vec3 } from '@spidi/shared';
  * - the camera orbits a focus point above Spidi (yaw, pitch, distance),
  * - the focus follows Spidi with critically damped springs, vertically lazier while in the air,
  * - without camera input it slowly swings behind the running direction,
+ * - with arcade steering (`chase`) it stays behind Spidi's facing instead, like a racing game,
  * - R1 / R puts it straight behind Spidi,
  * - a ray from the focus to the camera pulls it closer when a wall is in between.
  *
@@ -26,6 +27,9 @@ export interface CameraTuning {
   /** auto-follow: how fast the yaw swings behind (1/s at running speed), delay after manual input */
   autoYaw: number;
   autoDelay: number;
+  /** chase mode: how fast the yaw follows Spidi's facing (1/s), delay after manual input (s) */
+  chaseYaw: number;
+  chaseDelay: number;
   /** how fast the camera turns behind Spidi on request (1/s) */
   behindRate: number;
   /** distance kept to walls */
@@ -46,6 +50,8 @@ export const CAMERA_TUNING: CameraTuning = {
   followYAir: 2.5,
   autoYaw: 0.9,
   autoDelay: 1.2,
+  chaseYaw: 3.5,
+  chaseDelay: 0.8,
   behindRate: 9,
   wallMargin: 0.3,
   recover: 4,
@@ -92,6 +98,8 @@ export class FollowCamera {
   private behindTarget: number | null = null;
   /** ground height the vertical focus follows while in the air (Mario-style: no bobbing on jumps) */
   private groundY: number;
+  /** arcade steering: stay behind Spidi's facing */
+  chase = false;
 
   constructor(
     target: FollowTarget,
@@ -130,6 +138,8 @@ export class FollowCamera {
       const d = angleDiff(this.yaw, this.behindTarget);
       this.yaw += d * Math.min(1, t.behindRate * dt);
       if (Math.abs(d) < 0.01) this.behindTarget = null;
+    } else if (this.chase) {
+      if (this.sinceManual > t.chaseDelay) this.yaw += angleDiff(this.yaw, target.yaw) * Math.min(1, t.chaseYaw * dt);
     } else if (this.sinceManual > t.autoDelay) {
       const speed = Math.hypot(target.vel.x, target.vel.z);
       if (speed > 1) {

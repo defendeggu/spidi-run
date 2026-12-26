@@ -29,8 +29,9 @@ html, body {
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  /* safe: a menu taller than the window starts at the top instead of being cut off */
+  align-items: safe center;
+  justify-content: safe center;
   padding: 16px;
   overflow: auto;
 }
@@ -80,7 +81,22 @@ button.big {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 button.big:hover { transform: translateX(6px); }
+button.figure-pick small { display: block; font-size: 0.6em; opacity: 0.8; }
+button.figure-pick.sel { border-color: var(--gold); background: linear-gradient(#4b5fc0, #26348a); }
 button.secondary { border-left-color: #8a94c4; }
+.menu.main .hint { color: #fff; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+/* small laptops and phones held sideways */
+@media (max-height: 760px) {
+  .menu.main { gap: 7px; }
+  .menu.main button.big { padding: 7px 18px; font-size: 17px; }
+  .menu.main .logo { font-size: clamp(36px, 11vh, 80px); }
+  .menu.main .tagline { margin-bottom: 4px; }
+}
+@media (max-height: 480px) {
+  .menu.main { gap: 4px; }
+  .menu.main button.big { padding: 3px 14px; font-size: 14px; min-width: 240px; }
+  .menu.main .tagline { display: none; }
+}
 button.go { background: linear-gradient(var(--gold), var(--orange)); color: #1a1000; font-weight: bold; border: none; }
 button.go:hover:not(:disabled) { background: linear-gradient(#ffe066, #ff9a2e); }
 

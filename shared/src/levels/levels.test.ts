@@ -17,9 +17,9 @@ describe('level validation', () => {
     expect(validateLevel(level)).toEqual([]);
   });
 
-  it('every world has three levels and a boss level, ids are unique', () => {
+  it('every world has at least three levels and a boss level, ids are unique', () => {
     for (const w of WORLDS) {
-      expect(w.levels.filter((l) => l.kind === 'level')).toHaveLength(3);
+      expect(w.levels.filter((l) => l.kind === 'level').length).toBeGreaterThanOrEqual(3);
       expect(w.levels.at(-1)!.kind).toBe('boss');
     }
     expect(new Set(all.map((l) => l.id)).size).toBe(all.length);
@@ -63,7 +63,7 @@ describe('reachability', () => {
   });
 
   it('the leaderboard knows all levels and bosses of world 1 with their minimum times', () => {
-    expect(RANKED.levels.map((l) => l.id)).toEqual(['w1-l1', 'w1-l2', 'w1-l3']);
+    expect(RANKED.levels.map((l) => l.id)).toEqual(['w1-l4', 'w1-l1', 'w1-l5', 'w1-l2', 'w1-l3']);
     expect(RANKED.bosses.map((l) => l.id)).toEqual(['w1-boss']);
     expect(RANKED.worlds[0].minTimeMs).toBe([...RANKED.levels, ...RANKED.bosses].reduce((s, l) => s + l.minTimeMs, 0));
   });

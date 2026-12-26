@@ -2,11 +2,14 @@
  * Input of one player for one simulation tick: the move direction in world space (already turned by
  * the camera on the client) quantized to 8 bit per axis, and the buttons as a bit field. Quantized
  * values keep the simulation deterministic and replays compact.
+ *
+ * With the BTN.steer flag the axes mean arcade steering instead (like a racing game): moveX turns
+ * Spidi (right positive), moveZ is the throttle along the facing (forward positive, back = backwards).
  */
 export interface PlayerInput {
-  /** −127..127, world X */
+  /** −127..127, world X (steer: turning, right positive) */
   moveX: number;
-  /** −127..127, world Z */
+  /** −127..127, world Z (steer: throttle, forward positive) */
   moveZ: number;
   buttons: number;
 }
@@ -18,6 +21,8 @@ export const BTN = {
   item: 8,
   stomp: 16,
   lock: 32,
+  /** not a button: the move axes are arcade steering (see PlayerInput) */
+  steer: 64,
 } as const;
 
 export const NO_INPUT: Readonly<PlayerInput> = Object.freeze({ moveX: 0, moveZ: 0, buttons: 0 });
@@ -33,6 +38,13 @@ export function makeInput(x: number, z: number, buttons = 0): PlayerInput {
   }
   return { moveX: q8(x), moveZ: q8(z), buttons: buttons & 63 };
 }
+
+/** Builds an arcade-steering input: turn (right positive) and throttle (forward positive), each −1..1. */
+export function makeSteerInput(turn: number, throttle: number, buttons = 0): PlayerInput {
+  return { moveX: q8(clamp1(turn)), moveZ: q8(clamp1(throttle)), buttons: (buttons & 63) | BTN.steer };
+}
+
+const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
 
 /**
  * Turns a stick (x right, y up = forward, each −1..1) into a world direction for a camera looking

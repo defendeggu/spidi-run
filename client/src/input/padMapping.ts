@@ -167,3 +167,14 @@ export function readPad(p: PadLike, dead = 0.15): PadState {
     dpadY: dpad.y,
   };
 }
+
+/**
+ * Arcade steering reads the axes separately: a full diagonal of a round stick (0.71, 0.71) becomes
+ * full throttle and full turn (1, 1), so steering never slows Spidi down. Keys already give 1.
+ */
+export function circleToSquare(x: number, y: number) {
+  const m = Math.max(Math.abs(x), Math.abs(y));
+  if (m < 1e-6) return { x: 0, y: 0 };
+  const k = Math.min(Math.hypot(x, y), 1) / m;
+  return { x: Math.max(-1, Math.min(1, x * k)), y: Math.max(-1, Math.min(1, y * k)) };
+}

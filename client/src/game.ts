@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { angleDiff, DT, EV, GEV, makeInput, Sim, STAR_NAMES, stickToWorld, ticks, type LevelDef, type PlayerState, type StarId, type Vec3 } from '@spidi/shared';
+import { angleDiff, DT, EV, GEV, makeInput, makeSteerInput, Sim, STAR_NAMES, stickToWorld, ticks, type LevelDef, type PlayerState, type StarId, type Vec3 } from '@spidi/shared';
 import { audio } from './audio/audio';
 import { FollowCamera, type FollowTarget } from './camera/followCamera';
 import { input, KEYS } from './input/input';
 import { renderer, renderViewports } from './renderer';
 import { LevelView } from './render/levelView';
-import { SpidiModel, type SpidiPose } from './render/spidi';
+import { figureById } from './render/figures';
+import type { Figure, SpidiPose } from './render/figures/motion';
 import { EntityView } from './render/entities';
 import { blobTexture } from './render/textures';
 import { DebugOverlay } from './ui/debug';
@@ -20,6 +21,8 @@ export interface GameOptions {
   mode: GameMode;
   /** stars of this level collected in earlier runs */
   before: readonly StarId[];
+  /** id of the chosen figure */
+  figure: string;
 }
 
 /** What the result screen shows. */
@@ -53,9 +56,9 @@ const snap = (p: PlayerState): Snap => ({ pos: { ...p.pos }, yaw: p.yaw });
 export class Game {
   sim: Sim;
   readonly view: LevelView;
-  private spidi = new SpidiModel();
+  private spidi: Figure;
   private cam: FollowCamera;
-  private camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
+  private camera = new THREE.PerspectiveCamera(55, 1, 0.15, 1100);
   private blob: THREE.Mesh;
   private prev: Snap;
   private acc = 0;
@@ -82,6 +85,7 @@ export class Game {
   ) {
     this.sim = new Sim(opts.level);
     this.view = new LevelView(opts.level);
+    this.spidi = figureById(opts.figure).make();
     this.view.scene.add(this.spidi.group);
     this.entities = new EntityView(this.sim, opts.before);
     this.view.scene.add(this.entities.group);
@@ -167,6 +171,8 @@ export class Game {
     const p = sim.players[0];
     let events = 0, worldEvents = 0;
     let first = true;
+    const arcade = input.prefs.steering === 'arcade';
+    this.cam.chase = arcade;
     this.acc += dt;
     while (this.acc >= DT) {
       this.acc -= DT;
@@ -174,9 +180,13 @@ export class Game {
       const free = this.freeCam;
       // after the goal Spidi stands still and cheers
       const still = free || sim.run.finished;
-      const w = still ? { x: 0, z: 0 } : stickToWorld(c.moveX, c.moveY, this.cam.yaw);
       const buttons = still ? 0 : (c.held | (first ? c.tapped : 0)) & ~this.mask;
-      sim.step([makeInput(w.x, w.z, buttons)]);
+      if (arcade) {
+        sim.step([still ? makeSteerInput(0, 0) : makeSteerInput(c.moveX, c.moveY, buttons)]);
+      } else {
+        const w = still ? { x: 0, z: 0 } : stickToWorld(c.moveX, c.moveY, this.cam.yaw);
+        sim.step([makeInput(w.x, w.z, buttons)]);
+      }
       if (first) input.tickDone();
       first = false;
       events |= p.events;
@@ -199,6 +209,7 @@ export class Game {
       mode: p.mode, modeTicks: p.modeTicks, speed: Math.hypot(p.vel.x, p.vel.z), vy: p.vel.y, grounded: p.grounded,
       chain: p.chain, events, rollTicks: ticks(sim.tuning.rollMs),
       attackTicks: p.attackTicks, attackLen: ticks(sim.tuning.attackMs), spinTicks: p.spinTicks, shield: p.shield, invuln: p.invuln, cheer: this.cheer >= 0,
+      reverse: p.vel.x * -Math.sin(p.yaw) + p.vel.z * -Math.cos(p.yaw) < -0.3,
     };
     this.spidi.update(dt, pos, yaw, pose);
     this.placeBlob(pos);

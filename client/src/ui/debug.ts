@@ -1,5 +1,6 @@
 import { bossPhase, DEFAULT_ENEMY_TUNING, DEFAULT_TUNING, ENEMY_SLIDERS, TUNING_SLIDERS, type EnemyTuning, type Tuning } from '@spidi/shared';
 import type { Game } from '../game';
+import { input } from '../input/input';
 import { html, setHtml } from './html';
 
 /**
@@ -113,6 +114,7 @@ export class DebugOverlay {
       `FPS     ${this.fps}`,
       `Tick    ${this.game.sim.tick}`,
       `Zustand ${p.mode} (${p.modeTicks})`,
+      `Lenkung ${input.prefs.steering === 'arcade' ? 'Arcade' : 'zur Kamera'}  Blick ${((p.yaw * 180) / Math.PI).toFixed(0)}°`,
       `Boden   ${p.grounded ? 'ja' : 'nein'}${p.groundId >= 0 ? ` #${p.groundId}` : ''}  Wand ${p.wall ? 'ja' : 'nein'}`,
       `Kette   ${p.chain}  Luft ${p.airTicks > 900 ? '–' : p.airTicks}`,
       `Pos  ${f(p.pos.x)} ${f(p.pos.y)} ${f(p.pos.z)}`,

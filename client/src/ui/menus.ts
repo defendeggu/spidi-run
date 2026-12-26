@@ -1,6 +1,7 @@
 import { allBoards, LEVELS, STAR_NAMES, WORLDS, type LeaderboardEntry, type LeaderboardSubmission } from '@spidi/shared';
 import { formatTime, type GameMode, type RunResult } from '../game';
 import { padKindAt } from '../input/input';
+import { figureById, FIGURES } from '../render/figures';
 import type { App } from './app';
 import { html } from './html';
 import { levelStars } from './hud';
@@ -22,6 +23,7 @@ export function showMain(app: App) {
       <button class="big" data-a="adventure" autofocus>Abenteuer <small class="stars-total">★ ${starCount(loadProgress())}</small></button>
       <button class="big" data-a="timetrial">Zeitjagd</button>
       <button class="big" data-a="board">Rangliste</button>
+      <button class="big secondary" data-a="figures">Figur <small>${figureById(app.prefs.figure).name}</small></button>
       <button class="big secondary" data-a="controls">Steuerung</button>
       <button class="big secondary" data-a="credits">Credits</button>
       <div class="toggle graphics" title="Niedrig: ohne Echtzeitschatten und Kantenglättung, geringere Auflösung – für ältere Laptops und Handys">
@@ -35,6 +37,7 @@ export function showMain(app: App) {
     adventure: () => app.showWorld('adventure'),
     timetrial: () => app.showWorld('timetrial'),
     board: () => app.showLeaderboard(),
+    figures: () => app.showFigures(),
     controls: () => app.showControls(),
     credits: () => app.showCredits(),
     gfx: (el) => {
@@ -45,6 +48,27 @@ export function showMain(app: App) {
       // antialiasing can only be set when the renderer is created
       location.reload();
     },
+  });
+}
+
+/** Choice of the figure; the meadow behind the menu shows it right away. */
+export function showFigures(app: App) {
+  const chosen = figureById(app.prefs.figure).id;
+  app.setScreen('figures', html`
+    <div class="menu main figures">
+      <h2>Wer läuft?</h2>
+      ${FIGURES.map((f) => html`<button class="big figure-pick ${f.id === chosen ? 'sel' : ''}" data-a="pick" data-id="${f.id}" ${f.id === chosen ? html`autofocus` : ''}>${f.name} <small>${f.about}</small></button>`)}
+      <p class="hint">Alle sind gleich schnell und springen gleich hoch.</p>
+      <div class="row"><button data-a="back">Zurück</button></div>
+    </div>`);
+  app.bind({
+    pick: (el) => {
+      app.prefs.figure = el.dataset.id!;
+      app.savePrefs();
+      app.backdrop.setFigure(app.prefs.figure);
+      showFigures(app);
+    },
+    back: () => app.showMain(),
   });
 }
 
@@ -145,7 +169,10 @@ export function showControls(app: App, back: () => void = () => app.showMain()) 
       <h2>Steuerung</h2>
       <table class="keys">
         <tr><th></th><th>Tastatur / Maus</th><th>PlayStation</th><th>Xbox</th></tr>
-        <tr><td>Bewegen</td><td>${k('W')} ${k('A')} ${k('S')} ${k('D')} / Pfeiltasten</td><td>linker Stick / Steuerkreuz</td><td>linker Stick / D-Pad</td></tr>
+        ${p.steering === 'arcade'
+          ? html`<tr><td>Vorwärts (immer geradeaus) · rückwärts</td><td>${k('W')} / ${k('S')} · ↑ / ↓</td><td colspan="2">linker Stick / Steuerkreuz hoch / runter</td></tr>
+        <tr><td>Lenken <small>– zusammen mit vorwärts, im Stand drehen</small></td><td>${k('A')} / ${k('D')} · ← / →</td><td colspan="2">linker Stick / Steuerkreuz links / rechts</td></tr>`
+          : html`<tr><td>Bewegen <small>(zur Kamera)</small></td><td>${k('W')} ${k('A')} ${k('S')} ${k('D')} / Pfeiltasten</td><td>linker Stick / Steuerkreuz</td><td>linker Stick / D-Pad</td></tr>`}
         <tr><td>Kamera drehen</td><td>Maus (ins Bild klicken) oder ${k('J')} ${k('L')} ${k('I')} ${k('K')}</td><td colspan="2">rechter Stick</td></tr>
         <tr><td>Springen (halten = höher)</td><td>${k('Leertaste')}</td><td>✕</td><td>A</td></tr>
         <tr><td>Doppel- / Dreifachsprung</td><td colspan="3">direkt nach der Landung wieder springen (der dritte braucht Anlauf)</td></tr>
@@ -162,6 +189,7 @@ export function showControls(app: App, back: () => void = () => app.showMain()) 
       <div class="opts">
         <label>Kamera-Tempo <span class="stepper"><button data-a="camDown">−</button><b>${pct(p.camSpeed)}</b><button data-a="camUp">+</button></span></label>
         <label>Toter Bereich Stick <span class="stepper"><button data-a="deadDown">−</button><b>${pct(p.deadZone)}</b><button data-a="deadUp">+</button></span></label>
+        <div class="toggle"><button class="${p.steering === 'arcade' ? 'sel' : ''}" data-a="steering">Lenkung: ${p.steering === 'arcade' ? 'Arcade (vorwärts = geradeaus)' : 'zur Kamera'}</button></div>
         <div class="toggle"><button class="${p.invertY ? 'sel' : ''}" data-a="invert">Kamera-Y invertiert: ${p.invertY ? 'an' : 'aus'}</button></div>
       </div>
       <div class="row"><button data-a="back">Zurück</button></div>
@@ -179,6 +207,7 @@ export function showControls(app: App, back: () => void = () => app.showMain()) 
     deadDown: change(() => (p.deadZone = round(Math.max(0.05, p.deadZone - 0.05)))),
     deadUp: change(() => (p.deadZone = round(Math.min(0.5, p.deadZone + 0.05)))),
     invert: change(() => (p.invertY = !p.invertY)),
+    steering: change(() => (p.steering = p.steering === 'arcade' ? 'camera' : 'arcade')),
   });
 }
 
@@ -194,7 +223,7 @@ export function showCredits(app: App) {
       </p>
       <ul class="credits">
         <li>Physik: ${link('https://rapier.rs', 'Rapier')} (Apache 2.0) · 3D: ${link('https://threejs.org', 'Three.js')} (MIT)</li>
-        <li>Bäume, Felsen, Pilze: <b>Kenney Nature Kit</b> (${link('https://kenney.nl', 'kenney.nl')}, CC0). Bausteine, Spidi und Gegner: prozedural im Kenney-Stil.</li>
+        <li>Grafik: Landschaft, Pflanzen, Texturen, Figuren und Gegner entstehen prozedural im Browser. Der Skirennfahrer im Käse-Dress kommt aus dem Schwesterprojekt <b>Spidi Ski</b>.</li>
       </ul>
       <p class="hint">Sounds werden live im Browser synthetisiert. Inspiriert von <i>Super Mario 64</i> und <i>Zelda</i> – ein unabhängiges Fan-Projekt ohne Verbindung zu Nintendo.</p>
       <div class="row"><button data-a="back">Zurück</button></div>

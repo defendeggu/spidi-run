@@ -10,7 +10,7 @@ export type V3 = [number, number, number];
 
 export type WorldId = 'test' | 'wiese';
 /** sky, light and fog of the client (client/src/render/themes.ts) */
-export type ThemeId = 'grey' | 'meadow' | 'meadow-evening' | 'meadow-sky';
+export type ThemeId = 'grey' | 'meadow' | 'meadow-evening' | 'meadow-sky' | 'alp' | 'tobel';
 
 /** A free box with any rotation (test level, special shapes). */
 export interface GreyBox {
@@ -86,6 +86,24 @@ export type EntityDef =
 export type EntityType = EntityDef['type'];
 export type EntityOf<T extends EntityType> = Extract<EntityDef, { type: T }>;
 
+/** A point of a trail: x, y, z and the width of the walkable ground there (default 8 m). */
+export type TrailPoint = [number, number, number, number?];
+
+/**
+ * Natural ground: trails winding through hills (levels/terrain.ts). The ground along the trails is
+ * walkable, beside them steep banks rise and an invisible wall keeps Spidi in – nobody falls off.
+ */
+export interface TerrainDef {
+  /** smooth curves through their points; the first one leads from the spawn to the goal, others branch off */
+  trails: TrailPoint[][];
+  /** shallow streams across the ground [x, y of the banks, z]; Spidi wades through them */
+  brooks?: { points: V3[]; width: number; depth: number }[];
+  /** round ponds; `at` is the shore */
+  ponds?: { at: V3; r: number; depth: number }[];
+  /** varies the shape of the hills */
+  seed?: number;
+}
+
 export interface LevelDef {
   id: string;
   name: string;
@@ -100,6 +118,7 @@ export interface LevelDef {
   /** medal times (ms) */
   par?: { gold: number; silver: number };
   boxes?: GreyBox[];
+  terrain?: TerrainDef;
   blocks?: BlockPlacement[];
   entities?: EntityDef[];
 }

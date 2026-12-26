@@ -1,6 +1,7 @@
 import { DECOR_FOOTPRINTS } from '../blockFootprints';
 import { BLOCKS, DECOR, type BlockLook } from '../blocks';
 import { entitiesOf, type BlockPlacement, type LevelDef, type Rot } from '../levelSchema';
+import { terrainOf } from './terrain';
 import { quatFromEulerDeg, type Quat, type Vec3 } from '../math';
 
 /**
@@ -10,7 +11,9 @@ import { quatFromEulerDeg, type Quat, type Vec3 } from '../math';
 export type StaticShape =
   | { kind: 'box'; at: Vec3; half: Vec3; rot: Quat; look: BlockLook }
   | { kind: 'hull'; points: Vec3[]; look: BlockLook }
-  | { kind: 'cylinder'; at: Vec3; halfHeight: number; radius: number; look: BlockLook };
+  | { kind: 'cylinder'; at: Vec3; halfHeight: number; radius: number; look: BlockLook }
+  /** natural ground, or (invisible) the wall that keeps Spidi on the trail */
+  | { kind: 'mesh'; vertices: Float32Array; indices: Uint32Array; invisible: boolean };
 
 export interface Bounds {
   x0: number;
@@ -68,6 +71,8 @@ export function decorBox(model: keyof typeof DECOR_FOOTPRINTS, at: readonly numb
 
 export function levelShapes(level: LevelDef): StaticShape[] {
   const out: StaticShape[] = [];
+  const terrain = terrainOf(level);
+  if (terrain) out.push({ kind: 'mesh', ...terrain.groundMesh(), invisible: false }, { kind: 'mesh', ...terrain.wallMesh(), invisible: true });
   for (const b of level.boxes ?? []) {
     out.push({
       kind: 'box',
@@ -101,7 +106,7 @@ const RAMP_SLICE = 0.5;
 
 /** Walkable surfaces of the static geometry (rotated free boxes are left out). */
 export function levelSurfaces(level: LevelDef): Surface[] {
-  const out: Surface[] = [];
+  const out: Surface[] = terrainOf(level)?.surfaces() ?? [];
   for (const b of level.boxes ?? []) {
     if (b.rot && b.rot.some((v) => v !== 0)) continue;
     out.push({ x0: b.at[0] - b.size[0] / 2, x1: b.at[0] + b.size[0] / 2, z0: b.at[2] - b.size[2] / 2, z1: b.at[2] + b.size[2] / 2, y: b.at[1] + b.size[1] / 2 });
