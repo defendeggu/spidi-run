@@ -7,9 +7,10 @@ import { buildingMeshes } from './cityView';
 const ALL = [...HOUSE_PLANS, ...SHOP_PLANS, ...TOWER_PLANS, ...['tpl-fantasy-3x2x2', 'tpl-fantasy-1x2x3', 'tpl-retro-3x3x5', 'tpl-church-4x8x3'].map((n) => buildingPlan(n)!)];
 
 describe('collision shapes of the buildings', () => {
-  it('have the heights of the models, in every direction', () => {
-    const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
-    ALL.forEach((plan, n) => {
+  const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
+  // one test per building: together they would exceed the time limit of a test on a busy machine
+  ALL.forEach((plan, n) => {
+    it(`${plan.name} has the heights of its model`, () => {
       const def = { type: 'building' as const, model: plan.name, at: [30, 2, -20] as [number, number, number], rot: (n % 4) as Rot };
       const [model] = buildingMeshes([def]);
       model.material = mat;

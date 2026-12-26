@@ -4,6 +4,8 @@ Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.
 
 ## [Unreleased]
 
+## [0.8.0] – 2026-12-26 · Lautstärke, dynamische Auflösung, Bausteine für die Stadt
+
 ### Neu
 - **Lautstärke** im Hauptmenü und in der Pause: Aus, Leise, Normal, Laut. Die Wahl bleibt gespeichert.
 - Wechselt man den Tab oder die App, pausiert das Spiel von selbst.
@@ -18,6 +20,9 @@ Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.
 - Splitscreen: Fällt ein Gamepad kurz aus, behält das andere seinen Platz. Vorher rückte es nach und steuerte die falsche Figur. Das ausgefallene kommt an seinen Platz zurück, ein Ersatz-Gamepad übernimmt den freien (`client/src/input/padSlots.ts`, aus Spidi Ski). Neu verteilt wird im Hauptmenü und unter *Zu zweit*.
 - Server: Abgebrochene Downloads liessen Dateien offen. Nach genügend Abbrüchen konnte das den Server zum Absturz bringen.
 - Server: Fehlende Dateien unter `/assets/` geben jetzt 404 statt der Startseite. Ein alter Tab lud nach einem Update sonst HTML statt JavaScript.
+
+### Geändert
+- Entwicklungswerkzeuge aktualisiert: concurrently 10, vitest 5.1, tsx, fflate, `@types/node`.
 
 ## [0.7.1] – 2026-12-26 · Abhängigkeiten
 

@@ -6,7 +6,7 @@ Touch, Docker und permanente Rangliste. Gameplay im Geist von *Super Mario 64* m
 
 ![Hauptmenü](docs/menu.jpg)
 
-## Stand: Version 0.7.1
+## Stand: Version 0.8.0
 
 **Welt 1 „Klötzchen-Wiese“** ist spielbar: fünf Levels und der Boss.
 
