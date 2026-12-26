@@ -4,6 +4,21 @@ Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.
 
 ## [Unreleased]
 
+### Neu
+- **Lautstärke** im Hauptmenü und in der Pause: Aus, Leise, Normal, Laut. Die Wahl bleibt gespeichert.
+- Wechselt man den Tab oder die App, pausiert das Spiel von selbst.
+- **Dynamische Auflösung** (aus Spidi Ski): Fällt die Bildrate unter das Ziel (60, bei Grafik *Niedrig* 30 Bilder pro Sekunde), sinkt die Auflösung in Schritten auf bis zu 60 % und steigt wieder, sobald Luft da ist. Menüs und Anzeigen bleiben scharf. Debug-Overlay: aktuelle Auflösung.
+- **Bausteine für die Spidi-Stadt** (aus Spidi Race): 21 Einfamilienhäuser, 11 Geschäftshäuser, Altstadt- und Backsteinhäuser, Kirche, Hochhäuser und Spital, dazu Passanten, Kinder, Hunde, Kinderwagen, Polizei, Feuerwehr und Ärzte.
+  - Neue Objekte im Level-Format: `building` (Modell, Drehung, Farbe) und `walker` (Weg, Aussehen). Die Validierung meldet unbekannte und überlappende Häuser und Wege durch Wände.
+  - Kollision aus denselben Plänen wie die Modelle: Flachdächer, Schrägdächer, Balkone, Vordächer und Markisen tragen Spidi. Passanten sind Kulisse und weichen aus.
+  - **Musterstrasse** zum Ausprobieren: mit `?debug=1` in der Levelliste oder mit `?view=stadt`. Die Welt selbst folgt später.
+  - Debug-Overlay: Anzahl Gebäude und Passanten.
+
+### Behoben
+- Splitscreen: Fällt ein Gamepad kurz aus, behält das andere seinen Platz. Vorher rückte es nach und steuerte die falsche Figur. Das ausgefallene kommt an seinen Platz zurück, ein Ersatz-Gamepad übernimmt den freien (`client/src/input/padSlots.ts`, aus Spidi Ski). Neu verteilt wird im Hauptmenü und unter *Zu zweit*.
+- Server: Abgebrochene Downloads liessen Dateien offen. Nach genügend Abbrüchen konnte das den Server zum Absturz bringen.
+- Server: Fehlende Dateien unter `/assets/` geben jetzt 404 statt der Startseite. Ein alter Tab lud nach einem Update sonst HTML statt JavaScript.
+
 ## [0.7.1] – 2026-12-26 · Abhängigkeiten
 
 ### Sicherheit

@@ -8,9 +8,9 @@ import type { BlockKind, BlockLook, DecorModel } from './blocks';
  */
 export type V3 = [number, number, number];
 
-export type WorldId = 'test' | 'hub' | 'wiese';
+export type WorldId = 'test' | 'hub' | 'wiese' | 'stadt';
 /** sky, light and fog of the client (client/src/render/themes.ts) */
-export type ThemeId = 'grey' | 'meadow' | 'meadow-evening' | 'meadow-sky' | 'alp' | 'tobel' | 'burg';
+export type ThemeId = 'grey' | 'meadow' | 'meadow-evening' | 'meadow-sky' | 'alp' | 'tobel' | 'burg' | 'stadt';
 
 /** A free box with any rotation (test level, special shapes). */
 export interface GreyBox {
@@ -63,6 +63,38 @@ export interface MovingPlatformDef {
   waitMs?: number;
 }
 
+export type WalkerKind = 'adult' | 'child' | 'dog' | 'pram' | 'sitter' | 'police' | 'firefighter' | 'doctor';
+
+/**
+ * A building of the Spidi town (city/buildingPlans.ts) with the centre of its plot at `at`. rot 0 = front
+ * towards +Z, 1 = +X, 2 = −Z, 3 = −X. `variant` chooses the colours of walls and roof.
+ */
+export interface BuildingDef {
+  type: 'building';
+  model: string;
+  at: V3;
+  rot?: Rot;
+  variant?: number;
+}
+
+/**
+ * A passer-by (scenery: nobody can be hurt or bumped into). Walks along `path`, there and back with a
+ * pause at both ends or in a loop; somebody sitting has one point and a direction (`yaw`, 0 = +Z).
+ */
+export interface WalkerDef {
+  type: 'walker';
+  kind: WalkerKind;
+  path: V3[];
+  /** the same number gives the same person; even = woman, odd = man */
+  look: number;
+  loop?: boolean;
+  /** m/s */
+  speed?: number;
+  /** pause at both ends (s) */
+  pause?: number;
+  yaw?: number;
+}
+
 export type EntityDef =
   /** one coin, a line of `count` coins up to `to`, or a ring of `count` coins with radius `ring` */
   | { type: 'coin'; at: V3; count?: number; to?: V3; ring?: number }
@@ -79,6 +111,8 @@ export type EntityDef =
   | { type: 'sign'; at: V3; text: string; yaw?: number }
   /** gate to a level (null = a world still to come); `at` = foot of the opening, yaw = way out of it */
   | { type: 'portal'; to: string | null; at: V3; yaw: number }
+  | BuildingDef
+  | WalkerDef
   | { type: 'decor'; model: DecorModel; at: V3; yaw?: number; scale?: number }
   /** patrols back and forth along `path` (wackler, stachler) or waits at `at` (hüpfer, schütze) */
   | { type: 'enemy'; kind: EnemyKind; at: V3; path?: V3[] }

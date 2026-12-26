@@ -11,7 +11,16 @@ export const lowGraphics = level === 'low' || (level !== 'high' && (window.match
 
 /** One WebGL renderer for the whole app (menus and races). */
 export const renderer = new THREE.WebGLRenderer({ antialias: !lowGraphics, powerPreference: 'high-performance' });
-renderer.setPixelRatio(lowGraphics ? (window.innerWidth >= 1400 ? 0.75 : 1) : Math.min(window.devicePixelRatio, 1.5));
+const basePixelRatio = lowGraphics ? (window.innerWidth >= 1400 ? 0.75 : 1) : Math.min(window.devicePixelRatio, 1.5);
+renderer.setPixelRatio(basePixelRatio);
+
+/** Dynamic resolution: share of the pixel ratio of the graphics level (0.6..1, see render/renderScale.ts). */
+export function setRenderScale(scale: number) {
+  renderer.setPixelRatio(basePixelRatio * scale);
+}
+
+/** Frame rate the game aims for: 30 on low graphics (phones), otherwise 60. */
+export const targetFps = lowGraphics ? 30 : 60;
 renderer.domElement.id = 'view';
 // real-time shadows only on high graphics; on low Spidi keeps its blob shadow (concept 7.4)
 renderer.shadowMap.enabled = !lowGraphics;
