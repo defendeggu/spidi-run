@@ -4,6 +4,15 @@ Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.
 
 ## [Unreleased]
 
+## [0.7.1] – 2026-12-26 · Abhängigkeiten
+
+### Sicherheit
+- Vite 8.3.5 → 8.4.6: schliesst eine kritische Lücke im Entwicklungsserver ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)). Betroffen war nur `npm run dev`, nicht der Docker-Container.
+
+### Geändert
+- Three.js 0.170 → 0.188 (wie Spidi Race). `PCFSoftShadowMap` gibt es nicht mehr, die Schatten nutzen jetzt `PCFShadowMap`.
+- Dependabot schlägt wöchentlich Updates für npm, GitHub Actions und das Docker-Image vor. TypeScript, `@types/node` und Node wechseln die Hauptversion weiterhin nur von Hand.
+
 ## [0.7.0] – 2026-12-26 · Profile und Burghof
 
 ### Neu
