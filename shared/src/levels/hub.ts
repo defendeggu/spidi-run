@@ -3,7 +3,7 @@ import { coins, ramp, ring, slab, tower } from './build';
 import { PORTAL_HEIGHT, PORTAL_WIDTH } from './portal';
 
 /**
- * The Burghof (concept 4): a walled castle yard with a portal for every level of world 1. Nothing can
+ * The Burghof (concept 4): a walled castle yard with a portal for every level: the meadow in the north, the town in the west. Nothing can
  * happen to Spidi here, it is the place to try out the controls.
  */
 
@@ -27,11 +27,12 @@ export const STALLS: V3[] = [[13, 0, 12], [18.5, 0, 12], [13, 0, 19]];
 export const TOWERS: { at: V3; h: number; d: number }[] = [[-28, -26], [28, -26], [-28, 26], [28, 26]].map(([x, z]) => ({ at: [x, 0, z], h: 8.5, d: 6 }));
 
 const north = [['w1-l4', -18], ['w1-l1', -9], ['w1-l5', 0], ['w1-l2', 9], ['w1-l3', 18]] as const;
+const west = [['w6-l1', -12], ['w6-l2', -5.5], ['w6-l3', 1], ['w6-boss', 7.5]] as const;
 const portals: { to: string | null; at: V3; yaw: number }[] = [
   ...north.map(([to, x]) => ({ to, at: [x, 0, -20] as V3, yaw: Math.PI })),
-  // the boss sits enthroned in the east, the way to world 2 lies in the west
+  // the boss sits enthroned in the east, the Spidi town lies in the west
   { to: 'w1-boss', at: [22, 2, 0], yaw: Math.PI / 2 },
-  { to: null, at: [-22, 0, 0], yaw: -Math.PI / 2 },
+  ...west.map(([to, z]) => ({ to, at: [-23, 0, z] as V3, yaw: -Math.PI / 2 })),
 ];
 
 const sign = (at: V3, text: string, yaw = 0): EntityDef => ({ type: 'sign', at, text, yaw });
@@ -80,15 +81,15 @@ export const HUB: LevelDef = defineLevel({
     sign([-10, 0, 5], 'Kisten: springen und in der Luft stampfen (Q / L2 / LT).'),
     sign([10, 0, 8], 'Dreimal hintereinander springen: Der dritte Sprung ist am höchsten.'),
     sign([12, 0, -4.5], 'Hier wartet König Wackler.'),
-    sign([-19, 0, 4], 'Dieses Portal führt in Welt 2. Sie wird noch gebaut.'),
+    sign([-12.5, 0, -2.2], 'Links geht es in die Spidi-Stadt: Dächer, Baustelle und Hafen.'),
     { type: 'crate', at: [-13, 0, 3] },
     { type: 'crate', at: [-14.5, 0, 4.5] },
     { type: 'spring', at: [-12, 0, 21] },
     ring([0, 0.8, 0], 4, 12),
     coins([-22, 1.8, 14], [-22, 2.8, 18], 3),
     coins([-16.5, 3.8, 18.5], [-14.5, 3.8, 18.5], 3),
-    { type: 'decor', model: 'tree_oak', at: [-23, 0, -9] },
-    { type: 'decor', model: 'tree_default', at: [-13.5, 0, -8] },
+    { type: 'decor', model: 'tree_oak', at: [-12, 0, 9.5] },
+    { type: 'decor', model: 'tree_default', at: [-11, 0, -10] },
     { type: 'decor', model: 'tree_fat', at: [13.5, 0, -8] },
     { type: 'decor', model: 'tree_oak', at: [23, 0, 18], yaw: 2 },
     { type: 'decor', model: 'tree_pineDefaultA', at: [23, 0, -10] },
@@ -96,7 +97,7 @@ export const HUB: LevelDef = defineLevel({
     { type: 'decor', model: 'plant_bushLarge', at: [-8.5, 0, -5] },
     { type: 'decor', model: 'plant_bushLarge', at: [8.5, 0, 3] },
     { type: 'decor', model: 'plant_bushLarge', at: [21, 0, 8] },
-    { type: 'decor', model: 'mushroom_redGroup', at: [-20, 0, 9] },
+    { type: 'decor', model: 'mushroom_redGroup', at: [-18.5, 0, 11] },
   ],
 });
 

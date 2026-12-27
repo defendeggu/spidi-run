@@ -44,15 +44,16 @@ describe('profiles', () => {
 
 describe('unlocking', () => {
   it('goal stars alone open one level after the other, the boss needs a few more', () => {
+    const stars: Profile['stars'] = {};
+    let possible = 0;
     for (const w of WORLDS) {
       expect(w.need).toHaveLength(w.levels.length);
-      const stars: Profile['stars'] = {};
-      let possible = 0;
       for (const l of w.levels) {
         if (l.kind === 'level') expect(isOpen(l.id, stars), l.id).toBe(true);
         else expect(starsNeeded(l.id)).toBeLessThanOrEqual(possible / 2);
         stars[l.id] = ['goal'];
         possible += 4;
+        if (l.kind === 'boss') delete stars[l.id];
       }
     }
     expect(isOpen('w1-l1', {})).toBe(false);
@@ -71,7 +72,7 @@ describe('Burghof', () => {
   });
 
   it('coming back Spidi stands in front of the portal and can walk into it again', () => {
-    for (const id of WORLDS[0].levels.map((l) => l.id)) {
+    for (const id of WORLDS.flatMap((w) => w.levels.map((l) => l.id))) {
       const level = hubFrom(id);
       const sim = new Sim(level);
       open(sim, [id]);

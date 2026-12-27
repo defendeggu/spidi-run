@@ -70,10 +70,25 @@ export function decorBox(model: keyof typeof DECOR_FOOTPRINTS, at: readonly numb
   };
 }
 
+/** height of the invisible walls: higher than any spring throws (m) */
+const BOUNDS_TOP = 70;
+
+/** The invisible walls around a level. */
+function boundsWall({ x0, x1, z0, z1 }: NonNullable<LevelDef['bounds']>, y0: number): StaticShape {
+  const corners = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], vertices: number[] = [], indices: number[] = [];
+  corners.forEach(([x, z], i) => {
+    const n = i * 2, m = ((i + 1) % 4) * 2;
+    vertices.push(x, y0, z, x, BOUNDS_TOP, z);
+    indices.push(n, m, m + 1, n, m + 1, n + 1);
+  });
+  return { kind: 'mesh', vertices: new Float32Array(vertices), indices: new Uint32Array(indices), invisible: true };
+}
+
 export function levelShapes(level: LevelDef): StaticShape[] {
   const out: StaticShape[] = [];
   const terrain = terrainOf(level);
   if (terrain) out.push({ kind: 'mesh', ...terrain.groundMesh(), invisible: false }, { kind: 'mesh', ...terrain.wallMesh(), invisible: true });
+  if (level.bounds) out.push(boundsWall(level.bounds, level.killY));
   for (const b of level.boxes ?? []) {
     out.push({
       kind: 'box',

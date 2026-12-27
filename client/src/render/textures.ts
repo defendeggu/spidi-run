@@ -19,7 +19,7 @@ const COLORS: Record<GreyLook, [string, string]> = {
 export const isGrey = (look: BlockLook): look is GreyLook => Object.hasOwn(COLORS, look);
 
 /** Surfaces with colour and relief. */
-export type SurfaceName = 'grass' | 'soil' | 'rock' | 'gravel' | 'masonry' | 'planks' | 'bark' | 'rings';
+export type SurfaceName = 'grass' | 'soil' | 'rock' | 'gravel' | 'masonry' | 'planks' | 'bark' | 'rings' | 'asphalt' | 'paving' | 'concrete' | 'ribs' | 'swell';
 
 export interface SurfaceMaps {
   map: THREE.Texture;
@@ -182,6 +182,67 @@ const PAINT: Record<SurfaceName, { size: number; roughness: number; relief: numb
         const ridge = 1 - Math.abs(n.value(x + w, y, 14, 4, 1) * 2 - 1), f = n.fbm(x, y, 12, 3);
         const h = clamp01(ridge * 0.75 + f * 0.35 - 0.1);
         return { h, c: mix(mix(dark, mid, clamp01(h * 1.7)), light, clamp01((h - 0.55) * 1.6)) };
+      };
+    },
+  },
+  asphalt: {
+    size: 3, roughness: 0.95, relief: 1.6,
+    make() {
+      const n = noises(41);
+      const dark = rgb('#50545a'), light = rgb('#767a80');
+      return (x, y) => {
+        const s = n.cells(x, y, 60), f = n.fbm(x, y, 4);
+        const crack = smooth(0, 0.02, n.cells(x + f * 0.1, y, 3).border);
+        return { h: (0.4 + 0.5 * smooth(0.5, 0.1, s.d) * s.id) * (0.6 + 0.4 * crack), c: mix(rgb('#43464b'), mix(dark, light, clamp01(f * 0.7 + s.id * 0.4 - 0.1)), 0.55 + 0.45 * crack) };
+      };
+    },
+  },
+  paving: {
+    size: 2, roughness: 0.9, relief: 3,
+    make() {
+      const n = noises(44);
+      const tones = [rgb('#b9b1a3'), rgb('#aaa396'), rgb('#c6beaf'), rgb('#a59a8a')], joint = rgb('#7c766b');
+      return (x, y) => {
+        // cobbles in shifted rows
+        const row = Math.floor(y * 8), u = x * 6 + (row % 2) * 0.5, i = Math.floor(u);
+        const du = Math.min(u - i, 1 - (u - i)) / 6, dv = Math.min(y * 8 - row, 1 - (y * 8 - row)) / 8, f = n.fbm(x, y, 10, 3);
+        const face = smooth(0.003, 0.02, Math.min(du, dv) + (f - 0.5) * 0.01);
+        return { h: face * (0.7 + f * 0.3), c: mix(joint, mix(tones[Math.floor(n.rand(i % 6, row, 3) * 4)], rgb('#d8d1c4'), clamp01(f - 0.5)), face) };
+      };
+    },
+  },
+  concrete: {
+    size: 3, roughness: 0.9, relief: 1.4,
+    make() {
+      const n = noises(47);
+      const dark = rgb('#96999a'), light = rgb('#c3c4c0');
+      return (x, y) => {
+        // marks of the formwork boards, small pores
+        const board = Math.min((y * 6) % 1, 1 - ((y * 6) % 1)), line = smooth(0, 0.05, board), s = n.cells(x, y, 18), f = n.fbm(x, y, 4, 5);
+        const pore = s.id > 0.7 ? smooth(0.05, 0.12, s.d) : 1;
+        return { h: 0.35 + 0.3 * f + 0.15 * line + 0.2 * pore, c: mix(rgb('#7f8385'), mix(dark, light, clamp01(f * 1.5 - 0.2)), 0.5 + 0.25 * line + 0.25 * pore) };
+      };
+    },
+  },
+  /** ribbed sheet metal (white, tinted by the material) */
+  ribs: {
+    size: 1.2, roughness: 0.55, relief: 5,
+    make() {
+      const n = noises(51);
+      return (x, y) => {
+        const p = (x * 4) % 1, rib = smooth(0.08, 0.2, p) * smooth(0.62, 0.5, p), rust = clamp01((n.fbm(x, y, 5) - 0.66) * 5);
+        return { h: rib * 0.8 + 0.1, c: mix(mix(rgb('#c9c9c9'), rgb('#ffffff'), rib), rgb('#9a6a4a'), rust * 0.5) };
+      };
+    },
+  },
+  /** only its relief is used: ripples of the harbour */
+  swell: {
+    size: 9, roughness: 0.2, relief: 9,
+    make() {
+      const n = noises(57);
+      return (x, y) => {
+        const f = n.fbm(x + (n.fbm(x, y, 3, 2) - 0.5) * 0.2, y, 6, 4);
+        return { h: 1 - Math.abs(f * 2 - 1), c: rgb('#ffffff') };
       };
     },
   },
@@ -349,6 +410,23 @@ export function needlesTexture() {
       g.moveTo(x, y);
       g.lineTo(x + (x - 128) * 0.12 + (rnd() - 0.5) * 8, y + 14 + rnd() * 14);
       g.stroke();
+    }
+  });
+}
+
+/** Slanted red and white stripes of a barrier; tiles. */
+export function barrierTexture() {
+  return canvasTexture('barrier', 128, 128, (g) => {
+    g.fillStyle = '#f4f1ea';
+    g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#d63a26';
+    for (const x of [-128, 0, 128]) {
+      g.beginPath();
+      g.moveTo(x, 128);
+      g.lineTo(x + 64, 128);
+      g.lineTo(x + 192, 0);
+      g.lineTo(x + 128, 0);
+      g.fill();
     }
   });
 }

@@ -1,4 +1,4 @@
-import { countStars, DT, enemyTuningDefaults, EV, GEV, isOpen, maxHealth, Sim, STAR_NAMES, tuningDefaults, type LevelDef, type Profile, type StarId } from '@spidi/shared';
+import { BOSS_NAMES, countStars, DT, enemyTuningDefaults, EV, GEV, isOpen, maxHealth, Sim, STAR_NAMES, tuningDefaults, type LevelDef, type Profile, type StarId } from '@spidi/shared';
 import { audio } from './audio/audio';
 import { bubbleButton, SOLO_SLOT, slotsFor, type Device } from './input/devices';
 import { input, KEYS, padKindAt, type Controls } from './input/input';
@@ -266,7 +266,7 @@ export class Game {
       const hp = this.sim.boss?.hp ?? 0;
       if (hp > 0) this.message(hp === 1 ? 'Noch ein Treffer!' : `Treffer! Noch ${hp}.`);
     }
-    if (ev & GEV.bossDown) this.message('König Wackler ist besiegt! Hol dir den Stern.', 3);
+    if (ev & GEV.bossDown) this.message(`${BOSS_NAMES[this.sim.boss!.kind]} ist besiegt! Hol dir den Stern.`, 3);
     if (ev & GEV.ko) {
       audio.ko();
       const text = run.checkpoint >= 0 ? 'Zurück zum Checkpoint' : 'Nochmal von vorn';

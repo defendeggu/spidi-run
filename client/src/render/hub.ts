@@ -36,7 +36,7 @@ const NEW = '#ff9400', DONE = '#1f8cff';
 /** What the board above a portal says. */
 function boardText(to: string | null, open: boolean, stars: Profile['stars']) {
   const level = to ? levelById(to) : undefined;
-  if (!to || !level) return 'Welt 2\nbald!';
+  if (!to || !level) return 'Neue Welt\nbald!';
   const need = starsNeeded(to);
   if (!open) return `${level.name}\nab ${need} ★`;
   const got = stars[to] ?? [];

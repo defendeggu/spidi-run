@@ -1,4 +1,5 @@
 import { bossMinMs } from './enemies/boss';
+import { entitiesOf } from './levelSchema';
 import { WORLDS } from './levels/index';
 import { reachLevel } from './levels/reach';
 import { DEFAULT_ENEMY_TUNING } from './player/tuning';
@@ -49,7 +50,7 @@ function buildRanked(): RankedCatalogue {
     let sum = 0;
     for (const l of w.levels) {
       let minTimeMs = reachLevel(l).minTimeMs;
-      if (l.kind === 'boss') minTimeMs += bossMinMs(DEFAULT_ENEMY_TUNING);
+      for (const b of entitiesOf(l, 'boss')) minTimeMs += bossMinMs(DEFAULT_ENEMY_TUNING, b.kind);
       sum += minTimeMs;
       (l.kind === 'boss' ? cat.bosses : cat.levels).push({ id: l.id, name: l.name, minTimeMs });
     }

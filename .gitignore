@@ -6,6 +6,14 @@ dist
 data/*
 !data/leaderboard.template.json
 
+# Apps: Build-Ergebnisse und Signaturschlüssel
+desktop/release
+android/build
+android/release
+*.keystore
+*.jks
+*.p12
+
 # lokale Umgebung (z. B. SPIDI_RUN_PORT für docker compose)
 .env
 .env.*

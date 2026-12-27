@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DECOR, entitiesOf, levelSurfaces, platformPosition, terrainOf, type DecorModel, type LevelDef, type MovingPlatformDef, type PhysicsWorld, type Vec3 } from '@spidi/shared';
 import { lowGraphics } from '../renderer';
+import { barrierMesh, boatPlatform, hookPlatform, propMeshes, Water } from './city/siteParts';
 import { CityView } from './city/cityView';
 import { blockMeshes, plankMesh } from './blockMeshes';
 import { boxUv } from './geometry';
@@ -13,7 +14,8 @@ import { THEMES } from './themes';
 /** Scene of a level: sky, light, blocks, free boxes, decoration, moving platforms and signs. */
 export class LevelView {
   readonly scene = new THREE.Scene();
-  private platforms: THREE.Mesh[] = [];
+  private platforms: THREE.Object3D[] = [];
+  private water: Water | null = null;
   private platformDefs: MovingPlatformDef[];
   private sun: THREE.DirectionalLight;
   private sunDir: [number, number, number];
@@ -30,8 +32,12 @@ export class LevelView {
     const tops = levelSurfaces(level);
     const x0 = Math.min(...tops.map((q) => q.x0)), x1 = Math.max(...tops.map((q) => q.x1)), z0 = Math.min(...tops.map((q) => q.z0)), z1 = Math.max(...tops.map((q) => q.z1));
     const low = Math.min(...tops.map((q) => q.y));
-    this.sky = new Sky(th, { x: (x0 + x1) / 2, z: (z0 + z1) / 2 }, Math.hypot(x1 - x0, z1 - z0) / 2, low - 13);
+    this.sky = new Sky(th, { x: (x0 + x1) / 2, z: (z0 + z1) / 2 }, Math.hypot(x1 - x0, z1 - z0) / 2, low - 13, level.water === undefined);
     s.add(this.sky.group);
+    if (level.water !== undefined) {
+      this.water = new Water(level.water, { x: (x0 + x1) / 2, z: (z0 + z1) / 2 }, Math.hypot(x1 - x0, z1 - z0) / 2 + 200);
+      s.add(this.water.mesh);
+    }
     s.environment = this.sky.environment;
     s.environmentIntensity = th.ambient;
     s.fog = new THREE.Fog(th.horizon, th.fogNear, th.fogFar);
@@ -54,8 +60,8 @@ export class LevelView {
 
     for (const b of level.boxes ?? []) {
       const look = b.look ?? 'floor';
-      const g = boxUv(new THREE.BoxGeometry(...b.size), 1, new THREE.Vector3(...b.at));
-      const mesh = new THREE.Mesh(g, isGrey(look) ? gridMaterial(look) : surfaceMaterial('masonry'));
+      const mesh = look === 'barrier' ? barrierMesh(...b.size)
+        : new THREE.Mesh(boxUv(new THREE.BoxGeometry(...b.size), 1, new THREE.Vector3(...b.at)), isGrey(look) ? gridMaterial(look) : surfaceMaterial('masonry'));
       mesh.position.set(...b.at);
       if (b.rot) mesh.rotation.set(...(b.rot.map((d) => THREE.MathUtils.degToRad(d)) as [number, number, number]));
       mesh.castShadow = true;
@@ -78,10 +84,12 @@ export class LevelView {
 
     this.city = CityView.of(level);
     if (this.city) s.add(this.city.group);
+    const props = entitiesOf(level, 'prop');
+    if (props.length) s.add(...propMeshes(props));
 
     this.platformDefs = entitiesOf(level, 'platform');
     for (const p of this.platformDefs) {
-      const mesh = level.theme === 'grey' ? new THREE.Mesh(boxUv(new THREE.BoxGeometry(...p.size), 1), gridMaterial('platform')) : plankMesh(...p.size);
+      const mesh = level.theme === 'grey' ? new THREE.Mesh(boxUv(new THREE.BoxGeometry(...p.size), 1), gridMaterial('platform')) : p.style === 'hook' ? hookPlatform(...p.size) : p.style === 'boat' ? boatPlatform(...p.size) : plankMesh(...p.size);
       mesh.castShadow = mesh.receiveShadow = true;
       s.add(mesh);
       this.platforms.push(mesh);
@@ -101,6 +109,7 @@ export class LevelView {
   update(t: number, focus: Vec3) {
     wind.value = t;
     this.sky.update(t, focus);
+    this.water?.drift(t);
     this.platformDefs.forEach((def, i) => {
       const p = platformPosition(def, t);
       this.platforms[i].position.set(p.x, p.y, p.z);
@@ -177,6 +186,7 @@ export class LevelView {
     });
     this.sun.shadow.map?.dispose();
     this.sky.dispose();
+    this.water?.dispose();
   }
 }
 

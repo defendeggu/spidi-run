@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { blockBounds, BLOCKS, rampPoints, type BlockPlacement, type Bounds, type LevelDef, type Vec3 } from '@spidi/shared';
+import { blockBounds, BLOCKS, rampPoints, type BlockLook, type BlockPlacement, type Bounds, type LevelDef, type Vec3 } from '@spidi/shared';
 import { boxUv, merge, noise3, randomizer } from './geometry';
+import { siteParts } from './city/siteParts';
 import { fringeTexture, surface, surfaceMaterial, type SurfaceName } from './textures';
 
 /**
@@ -258,6 +259,9 @@ function roundHill(out: Builder, r: Bounds, floating: boolean) {
 /** tree stumps wider than this are hills */
 export const HILL = 6;
 
+/** plain surfaces of the stone-like blocks */
+const SURFACES: Partial<Record<BlockLook, SurfaceName>> = { dirt: 'soil', asphalt: 'asphalt', paving: 'paving', concrete: 'concrete' };
+
 /** All blocks of a level as a few meshes. */
 export function blockMeshes(level: LevelDef): THREE.Mesh[] {
   const out = new Builder();
@@ -266,12 +270,15 @@ export function blockMeshes(level: LevelDef): THREE.Mesh[] {
   all.forEach(({ b, r, def }: { b: BlockPlacement; r: Bounds; def: (typeof BLOCKS)[keyof typeof BLOCKS] }, i) => {
     const { w, h, d, cx, cy, cz } = size(r);
     const at = new THREE.Vector3(cx, cy, cz);
-    const floating = !level.terrain && !under(r) && w * d >= 6;
-    if (def.shape === 'ramp') {
+    const floating = !level.terrain && level.water === undefined && !under(r) && w * d >= 6;
+    const site = def.shape === 'box' ? siteParts(def.look, r) : null;
+    if (site) for (const p of site) out.add(p.key, p.material, p.g);
+    else if (def.shape === 'ramp') {
       const [slope, rest] = wedge(rampPoints(r, b[4] ?? 0));
       const zero = new THREE.Vector3();
-      out.surface(def.look === 'grass' ? 'grass' : 'masonry', slope, zero);
-      out.surface(def.look === 'grass' ? 'soil' : 'masonry', rest, zero);
+      const plain = SURFACES[def.look] ?? 'masonry';
+      out.surface(def.look === 'grass' ? 'grass' : plain, slope, zero);
+      out.surface(def.look === 'grass' ? 'soil' : plain, rest, zero);
     } else if (def.shape === 'cylinder') {
       if (def.look === 'stone') stoneTower(out, r);
       else if (w > HILL) roundHill(out, r, floating);
@@ -291,7 +298,7 @@ export function blockMeshes(level: LevelDef): THREE.Mesh[] {
       out.surface('soil', cliff(w, body, d, mid, 0.16), mid);
       if (floating) out.surface('rock', underside(w + 0.05, d + 0.05, at), new THREE.Vector3(cx, r.y0 + 0.02, cz));
     } else {
-      out.surface(def.look === 'dirt' ? 'soil' : 'masonry', new RoundedBoxGeometry(w + 0.02, h, d + 0.02, 2, Math.min(0.07, h * 0.3)), at);
+      out.surface(SURFACES[def.look] ?? 'masonry', new RoundedBoxGeometry(w + 0.02, h, d + 0.02, 2, Math.min(0.07, h * 0.3)), at);
       if (floating && !(level.blocks ?? []).some((o) => o !== b && touches(blockBounds(o), r))) out.surface('rock', underside(w, d, at), new THREE.Vector3(cx, r.y0 + 0.02, cz));
     }
   });

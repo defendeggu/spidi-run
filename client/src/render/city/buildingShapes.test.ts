@@ -4,7 +4,7 @@ import { buildingPlan, buildingShapes, HOUSE_PLANS, SHOP_PLANS, TOWER_PLANS, typ
 import { describe, expect, it } from 'vitest';
 import { buildingMeshes } from './cityView';
 
-const ALL = [...HOUSE_PLANS, ...SHOP_PLANS, ...TOWER_PLANS, ...['tpl-fantasy-3x2x2', 'tpl-fantasy-1x2x3', 'tpl-retro-3x3x5', 'tpl-church-4x8x3'].map((n) => buildingPlan(n)!)];
+const ALL = [...HOUSE_PLANS, ...SHOP_PLANS, ...TOWER_PLANS, ...['tpl-fantasy-3x2x2', 'tpl-fantasy-1x2x3', 'tpl-retro-3x3x1', 'tpl-retro-3x3x5', 'tpl-church-4x8x3'].map((n) => buildingPlan(n)!)];
 
 describe('collision shapes of the buildings', () => {
   const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);

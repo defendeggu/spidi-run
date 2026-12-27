@@ -32,5 +32,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   alp: { ...day, sky: '#2b80dc', horizon: '#c9e6f8', fogNear: 60, fogFar: 330, sunDir: [20, 24, 8], clouds: 0.45, firs: 0.5 },
   burg: { ...day, sky: '#3a86d8', horizon: '#ffe3bd', fogNear: 70, fogFar: 330, sun: '#ffdf9e', sunIntensity: 3.3, sunDir: [-17, 22, 15], clouds: 0.48, firs: 0.5 },
   stadt: { ...day, sky: '#2f86e0', horizon: '#d6e8f2', fogNear: 80, fogFar: 340, sunDir: [15, 26, 14], clouds: 0.5 },
+  baustelle: { ...day, sky: '#4a8fd8', horizon: '#f3dcb8', fogNear: 80, fogFar: 340, sun: '#ffdca0', sunIntensity: 3.3, sunDir: [18, 21, 12], clouds: 0.55 },
+  hafen: { ...day, sky: '#3a86cf', horizon: '#ffe0c0', fogNear: 90, fogFar: 360, sun: '#ffd9a0', sunIntensity: 3.2, sunDir: [-19, 20, 12], clouds: 0.5 },
   tobel: { sky: '#3f7fc0', horizon: '#f6dcae', fogNear: 35, fogFar: 230, hemiSky: '#b9d3e8', hemiGround: '#6f7440', hemi: 1.0, sun: '#ffd08a', sunIntensity: 3.3, sunDir: [-20, 19, -7], clouds: 0.4, ambient: 0.65, firs: 0.8 },
 };
