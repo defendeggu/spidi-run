@@ -146,6 +146,8 @@ export class EnemyModel {
   }
 }
 
+const SIZE = BOSS_SIZE['koenig-wackler'];
+
 export class BossModel {
   readonly group = new THREE.Group();
   private body = new THREE.Group();
@@ -156,7 +158,7 @@ export class BossModel {
   private lastHp = 3;
 
   constructor() {
-    const { r, h } = BOSS_SIZE;
+    const { r, h } = SIZE;
     this.skin = jelly('#23a99c');
     const blob = new THREE.Mesh(blobGeometry(r, h * 0.5, 0.12), this.skin);
     blob.scale.set(1.05, 1, 1.05);
@@ -214,13 +216,13 @@ export class BossModel {
       this.group.scale.setScalar(1);
       if (b.mode === 'windup') sy = 0.8;
       else if (b.mode === 'jump') sy = 1.12;
-      else if (b.mode === 'dizzy') sy = BOSS_SIZE.hDizzy / BOSS_SIZE.h;
+      else if (b.mode === 'dizzy') sy = SIZE.hDizzy / SIZE.h;
       else sy = 1 + Math.sin(this.t * 7) * 0.05;
       sxz = 1 / Math.sqrt(sy);
     }
     this.body.scale.set(sxz, sy, sxz);
     this.stars.visible = b.mode === 'dizzy';
-    this.stars.position.y = BOSS_SIZE.hDizzy + 0.6;
+    this.stars.position.y = SIZE.hDizzy + 0.6;
     this.stars.rotation.y = this.t * 4;
     this.skin.color.set(this.flash > 0 && Math.floor(this.flash * 20) % 2 ? '#ff5a5a' : '#23a99c');
     this.skin.emissive.copy(this.skin.color);

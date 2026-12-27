@@ -10,7 +10,7 @@ export type V3 = [number, number, number];
 
 export type WorldId = 'test' | 'hub' | 'wiese' | 'stadt';
 /** sky, light and fog of the client (client/src/render/themes.ts) */
-export type ThemeId = 'grey' | 'meadow' | 'meadow-evening' | 'meadow-sky' | 'alp' | 'tobel' | 'burg' | 'stadt';
+export type ThemeId = 'grey' | 'meadow' | 'meadow-evening' | 'meadow-sky' | 'alp' | 'tobel' | 'burg' | 'stadt' | 'baustelle' | 'hafen';
 
 /** A free box with any rotation (test level, special shapes). */
 export interface GreyBox {
@@ -50,7 +50,7 @@ export const STAR_NAMES: Record<StarId, string> = {
 };
 
 export type EnemyKind = 'wackler' | 'stachler' | 'huepfer' | 'schuetze';
-export type BossKind = 'koenig-wackler';
+export type BossKind = 'koenig-wackler' | 'bagger';
 
 export interface MovingPlatformDef {
   type: 'platform';
@@ -61,6 +61,8 @@ export interface MovingPlatformDef {
   speed: number;
   /** pause at both ends (ms) */
   waitMs?: number;
+  /** looks only: planks (default), a load on the hook of a crane, a boat */
+  style?: 'planks' | 'hook' | 'boat';
 }
 
 export type WalkerKind = 'adult' | 'child' | 'dog' | 'pram' | 'sitter' | 'police' | 'firefighter' | 'doctor';
@@ -95,6 +97,15 @@ export interface WalkerDef {
   yaw?: number;
 }
 
+/** Scenery of the town; nobody bumps into it. */
+export interface PropDef {
+  type: 'prop';
+  /** street lamp · washing line from `at` to `to` · traffic cone · paint and lantern of the lighthouse (around a tower block) */
+  model: 'lamp' | 'laundry' | 'cone' | 'lighthouse';
+  at: V3;
+  to?: V3;
+}
+
 export type EntityDef =
   /** one coin, a line of `count` coins up to `to`, or a ring of `count` coins with radius `ring` */
   | { type: 'coin'; at: V3; count?: number; to?: V3; ring?: number }
@@ -113,6 +124,7 @@ export type EntityDef =
   | { type: 'portal'; to: string | null; at: V3; yaw: number }
   | BuildingDef
   | WalkerDef
+  | PropDef
   | { type: 'decor'; model: DecorModel; at: V3; yaw?: number; scale?: number }
   /** patrols back and forth along `path` (wackler, stachler) or waits at `at` (hüpfer, schütze) */
   | { type: 'enemy'; kind: EnemyKind; at: V3; path?: V3[] }
@@ -153,6 +165,10 @@ export interface LevelDef {
   killY: number;
   /** medal times (ms) */
   par?: { gold: number; silver: number };
+  /** invisible walls around this rectangle: nobody leaves the level, the camera does not notice them */
+  bounds?: { x0: number; x1: number; z0: number; z1: number };
+  /** surface of the water around the level (m); it is only drawn, `killY` lies just below */
+  water?: number;
   boxes?: GreyBox[];
   terrain?: TerrainDef;
   blocks?: BlockPlacement[];

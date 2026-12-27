@@ -8,8 +8,12 @@ import type { EnemyTuning } from '../player/tuning';
  * he walks towards Spidi, crouches, leaps and slams onto the ground – a shockwave runs outwards that
  * Spidi has to jump over. After the slam he sits dazed: now a ground pound on his head hurts him.
  * Three hits; every phase he is faster, in phase 2 he calls two Wacklers, in phase 3 he slams twice.
+ *
+ * Bagger, boss of the Spidi town: he drives towards Spidi, takes aim and charges straight ahead until he
+ * crashes into the wall of the pit. Then his cab sags and a ground pound on its roof counts. From phase 2
+ * on he first bangs his shovel onto the ground (shockwave), in phase 3 twice.
  */
-export type BossMode = 'wait' | 'walk' | 'windup' | 'jump' | 'dizzy' | 'hit' | 'defeated';
+export type BossMode = 'wait' | 'walk' | 'windup' | 'jump' | 'aim' | 'charge' | 'dizzy' | 'hit' | 'defeated';
 
 export interface Shockwave {
   centre: Vec3;
@@ -37,7 +41,13 @@ export interface BossState {
 
 export const BOSS_HP = 3;
 /** body: radius, height standing and sitting dazed */
-export const BOSS_SIZE = { r: 1.5, h: 2.6, hDizzy: 1.4 };
+export const BOSS_SIZE: Record<BossKind, { r: number; h: number; hDizzy: number }> = {
+  'koenig-wackler': { r: 1.5, h: 2.6, hDizzy: 1.4 },
+  bagger: { r: 1.8, h: 2.8, hDizzy: 1.5 },
+};
+export const BOSS_NAMES: Record<BossKind, string> = { 'koenig-wackler': 'König Wackler', bagger: 'Der Bagger' };
+/** the shovel hits the ground this far in front of the digger */
+const SHOVEL = 2.6;
 const JUMP_HEIGHT = 3.5;
 /** he stays this far inside the edge of the arena */
 const EDGE = 2.5;
@@ -50,7 +60,7 @@ export function createBoss(kind: BossKind, at: V3, arena: number): BossState {
 /** 0, 1, 2 */
 export const bossPhase = (b: BossState) => clamp(BOSS_HP - b.hp, 0, 2);
 
-export const bossHeight = (b: BossState) => (b.mode === 'dizzy' ? BOSS_SIZE.hDizzy : BOSS_SIZE.h);
+export const bossHeight = (b: BossState) => (b.mode === 'dizzy' ? BOSS_SIZE[b.kind].hDizzy : BOSS_SIZE[b.kind].h);
 
 /** A player inside the arena (horizontally within its radius, not far below or above). */
 export function inArena(b: BossState, p: Vec3) {
@@ -83,9 +93,12 @@ function face(b: BossState, x: number, z: number, rate: number) {
   b.yaw += clamp(angleDiff(b.yaw, Math.atan2(-x, -z)), -rate * DT, rate * DT);
 }
 
+/** slams before he gets dazed (king) or charges (digger) */
+const slamsOf = (kind: BossKind, ph: number) => (kind === 'bagger' ? ph : ph === 2 ? 2 : 1);
+
 export function stepBoss(b: BossState, env: BossEnv) {
   const { et, target } = env;
-  const ph = bossPhase(b);
+  const ph = bossPhase(b), digger = b.kind === 'bagger', r = BOSS_SIZE[b.kind].r;
   b.modeTicks++;
   for (const w of b.waves) {
     w.r += et.shockwaveSpeed * DT;
@@ -101,20 +114,28 @@ export function stepBoss(b: BossState, env: BossEnv) {
       if (target) {
         const dx = target.x - b.pos.x, dz = target.z - b.pos.z, d = Math.hypot(dx, dz);
         face(b, dx, dz, 3);
-        if (d > BOSS_SIZE.r) {
-          const step = Math.min(d - BOSS_SIZE.r, et.bossSpeed[ph] * DT);
+        if (d > r) {
+          const step = Math.min(d - r, et.bossSpeed[ph] * DT);
           b.pos = clampToArena(b, { x: b.pos.x + (dx / d) * step, y: b.pos.y, z: b.pos.z + (dz / d) * step });
         }
       }
       if (b.modeTicks >= ticks(et.bossWalkMs[ph])) {
-        b.slams = ph === 2 ? 2 : 1;
-        setMode(b, 'windup');
+        b.slams = slamsOf(b.kind, ph);
+        setMode(b, b.slams > 0 ? 'windup' : 'aim');
       }
       break;
     }
     case 'windup':
       if (target) face(b, target.x - b.pos.x, target.z - b.pos.z, 6);
       if (b.modeTicks >= ticks(et.bossWindupMs)) {
+        if (digger) {
+          const at = { x: b.pos.x - Math.sin(b.yaw) * SHOVEL, y: b.home.y, z: b.pos.z - Math.cos(b.yaw) * SHOVEL };
+          b.waves.push({ centre: at, r: 0.4, alive: true });
+          env.onSlam();
+          b.slams--;
+          setMode(b, b.slams > 0 ? 'windup' : 'aim');
+          break;
+        }
         b.from = { ...b.pos };
         b.to = clampToArena(b, target ?? b.home);
         setMode(b, 'jump');
@@ -129,10 +150,25 @@ export function stepBoss(b: BossState, env: BossEnv) {
       };
       if (f >= 1) {
         b.pos.y = b.home.y;
-        b.waves.push({ centre: { ...b.pos }, r: BOSS_SIZE.r, alive: true });
+        b.waves.push({ centre: { ...b.pos }, r, alive: true });
         env.onSlam();
         b.slams--;
         setMode(b, b.slams > 0 ? 'windup' : 'dizzy');
+      }
+      break;
+    }
+    case 'aim':
+      if (target) face(b, target.x - b.pos.x, target.z - b.pos.z, 5);
+      if (b.modeTicks >= ticks(et.diggerAimMs)) setMode(b, 'charge');
+      break;
+    case 'charge': {
+      // straight on, whatever Spidi does, until the wall stops him
+      const step = et.diggerChargeSpeed[ph] * DT;
+      const next = { x: b.pos.x - Math.sin(b.yaw) * step, y: b.home.y, z: b.pos.z - Math.cos(b.yaw) * step };
+      b.pos = clampToArena(b, next);
+      if (Math.hypot(b.pos.x - next.x, b.pos.z - next.z) > 1e-6) {
+        env.onSlam();
+        setMode(b, 'dizzy');
       }
       break;
     }
@@ -141,7 +177,7 @@ export function stepBoss(b: BossState, env: BossEnv) {
       break;
     case 'hit':
       if (b.modeTicks >= ticks(et.bossHitMs)) {
-        if (bossPhase(b) >= 1 && !b.called) {
+        if (!digger && bossPhase(b) >= 1 && !b.called) {
           b.called = true;
           const r = Math.max(3, b.arena - EDGE - 1);
           const h = b.home;
@@ -168,14 +204,15 @@ export function hitBoss(b: BossState) {
 }
 
 /** He hurts on contact unless dazed, flinching or beaten. */
-export const bossHarmful = (b: BossState) => b.mode === 'walk' || b.mode === 'windup' || b.mode === 'jump';
+export const bossHarmful = (b: BossState) => b.mode === 'walk' || b.mode === 'windup' || b.mode === 'jump' || b.mode === 'aim' || b.mode === 'charge';
 
 /**
  * Shortest possible fight (ms): in every phase he walks, crouches and leaps at least once (twice in
- * phase 3) before he can be hit, and after the first two hits he flinches. Lower bound for the board.
+ * phase 3) before he can be hit, and after the first two hits he flinches. The digger bangs his shovel and
+ * takes aim instead. Lower bound for the board.
  */
-export function bossMinMs(et: EnemyTuning) {
+export function bossMinMs(et: EnemyTuning, kind: BossKind) {
   let ms = 0;
-  for (let ph = 0; ph < BOSS_HP; ph++) ms += et.bossWalkMs[ph] + (et.bossWindupMs + et.bossJumpMs) * (ph === 2 ? 2 : 1);
+  for (let ph = 0; ph < BOSS_HP; ph++) ms += et.bossWalkMs[ph] + (kind === 'bagger' ? et.bossWindupMs * slamsOf(kind, ph) + et.diggerAimMs : (et.bossWindupMs + et.bossJumpMs) * slamsOf(kind, ph));
   return ms + et.bossHitMs * (BOSS_HP - 1);
 }

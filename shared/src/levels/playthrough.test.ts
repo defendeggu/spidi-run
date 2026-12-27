@@ -166,6 +166,170 @@ describe('replay bot plays every level to the goal', () => {
     expectGoal(play('w1-l3', legs));
   });
 
+  it('w6-l1 Altstadt-Dächer', () => {
+    expectGoal(play('w6-l1', [
+      { to: [-11, 8] },
+      { to: [-11, 5.8], near: 0.4 },
+      { to: [-11, 3], jump: true },
+      { to: [-11, 0], jump: true },
+      { to: [-11, -5], jump: true },
+      { to: [-11, -13] },
+      { to: [-11, -19], jump: true },
+      { to: [-11, -23.9], near: 0.3 },
+      // the spring throws him onto the next roof
+      { to: [-11, -30] },
+      { to: [-9, -33] },
+      { to: [9, -33] },
+      { to: [11, -38.2], near: 0.4 },
+      { to: [11, -43.6], jump: true },
+      { to: [11, -49] },
+      { to: [11, -55], jump: true },
+      { to: [8, -59] },
+      { to: [4.8, -59], waitFor: (s) => plat(0)(s).x > 4.9 },
+      { to: [-5, -59], ride: 0, until: (s) => plat(0)(s).x < -4.9 },
+      { to: [-9, -59] },
+      { to: [-11, -63.9], near: 0.3 },
+      { to: [-11, -70] },
+      { to: [-9, -76] },
+      { to: [-5, -76] },
+      { to: [0, -76], jump: true },
+      { to: [9, -76] },
+      { to: [11, -80] },
+    ]));
+  });
+
+  it('w6-l2 Grossbaustelle', () => {
+    expectGoal(play('w6-l2', [
+      { to: [3.5, -10] },
+      { to: [3.5, -23.4] },
+      { to: [0, -23.5] },
+      { to: [-12.5, -28.8] },
+      { to: [-15.5, -29.4] },
+      { to: [-15.5, -18.6] },
+      { to: [-12, -18.6] },
+      { to: [-6, -18.7] },
+      { to: [-2.9, -18.7], jump: true },
+      { to: [-2.9, -21], jump: true },
+      { to: [-3, -24.5], jump: true },
+      { to: [-9, -28.8], waitFor: (s) => plat(0)(s).z > -32 },
+      { to: [-9, -50], ride: 0, until: (s) => plat(0)(s).z < -50 },
+      { to: [-9, -54] },
+      { to: [2, -58], near: 0.3 },
+      { to: [10.6, -58], near: 0.2 },
+      { to: [10.6, -65.4], waitFor: (s) => plat(1)(s).y < 10.7 },
+      { to: [10.6, -68], ride: 1, until: (s) => plat(1)(s).y > 15.75 },
+      { to: [10.6, -73] },
+      { to: [17, -81] },
+    ]));
+  });
+
+  it('w6-l3 Hafenrundfahrt', () => {
+    expectGoal(play('w6-l3', [
+      { to: [-4.5, -6] },
+      { to: [-4.5, -19.4] },
+      { to: [-4.5, -24], jump: true },
+      { to: [-4.5, -28] },
+      { to: [-3.6, -28], near: 0.3, waitFor: (s) => plat(0)(s).x < -0.9 },
+      { to: [6, -30], ride: 0, until: (s) => plat(0)(s).x > 5.9 },
+      { to: [10, -30] },
+      { to: [10, -46], near: 0.4 },
+      { to: [4.5, -46], jump: true },
+      { to: [1, -46], jump: true },
+      { to: [2.6, -49.1], near: 0.2 },
+      { to: [1.7, -49.1], near: 0.3 },
+      { to: [-2.4, -49.1], jump: true, near: 0.9 },
+      { to: [-2.2, -49.3], near: 0.3 },
+      { to: [-2.2, -53], jump: true, near: 1.2 },
+      { to: [-0.9, -53.9], near: 0.2 },
+      { to: [-1.8, -53.9], near: 0.3 },
+      { to: [-5.2, -53.9], jump: true, near: 0.9 },
+      { to: [-5.2, -53.4], near: 0.2 },
+      { to: [-5.2, -57.6], jump: true, near: 1.5 },
+      { to: [-2.2, -58] },
+      { to: [-2.2, -63], jump: true, near: 1.5 },
+      { to: [-2.2, -65.8] },
+      { to: [-2.2, -71], jump: true, near: 1 },
+      { to: [-2.2, -70], near: 0.3 },
+      { to: [-2.2, -74.4], jump: true, near: 0.9 },
+      { to: [-2.2, -74.6], waitFor: (s) => plat(1)(s).z > -77.7 },
+      { to: [-2.2, -101], ride: 1, until: (s) => plat(1)(s).z < -100.9 },
+      { to: [-2.3, -103], near: 0.4 },
+      { to: [-2.3, -105], jump: true },
+      { to: [0.3, -105], jump: true },
+      { to: [0.3, -108.6], jump: true },
+      { to: [4, -112] },
+      { to: [0, -116.2] },
+    ]));
+  });
+
+  it('w6-boss Baggergrube: dodges his charges and pounds on the roof of the stuck digger', () => {
+    const sim = new Sim(LEVELS['w6-boss']);
+    sim.invincible = true;
+    const p = sim.players[0];
+    for (let i = 0; i < 600 && p.pos.z > -18; i++) sim.step([makeInput(0, -1)]);
+    const b = sim.boss!;
+    expect(b.mode).not.toBe('wait');
+    for (let i = 0; i < 60 * 90 && b.mode !== 'defeated'; i++) {
+      const dx = b.pos.x - p.pos.x, dz = b.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
+      let input = makeInput(0, 0);
+      if (b.mode === 'dizzy') {
+        if (p.grounded && d < 3.4 && p.mode !== 'jump') input = makeInput(dx / d, dz / d, BTN.jump);
+        else if (!p.grounded && p.vel.y < 1 && d < 1.2) input = makeInput(0, 0, BTN.stomp);
+        else if (p.grounded) input = makeInput(dx / d, dz / d);
+        else input = makeInput(dx / Math.max(d, 1), dz / Math.max(d, 1), BTN.jump);
+      } else if (b.mode === 'charge') input = makeInput(-dz / d, dx / d);
+      sim.step([input]);
+    }
+    expect(b.mode).toBe('defeated');
+    const star = sim.pickups.find((q) => q.star === 'boss')!;
+    for (let i = 0; i < 600 && !sim.run.finished; i++) {
+      const dx = star.pos.x - p.pos.x, dz = star.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
+      sim.step([makeInput(dx / d, dz / d)]);
+    }
+    expect(sim.run.finished).toBe(true);
+    sim.dispose();
+  });
+
+  /** From the spring towards a point: how high does he stand in the end? */
+  const spring = (id: string, from: [number, number, number], to: [number, number]) => {
+    const sim = new Sim(LEVELS[id]);
+    sim.invincible = true;
+    const p = sim.players[0];
+    sim.teleport({ x: from[0], y: from[1] + 0.3, z: from[2] });
+    let up = false;
+    for (let i = 0; i < 240; i++) {
+      const dx = to[0] - p.pos.x, dz = to[1] - p.pos.z, d = Math.hypot(dx, dz);
+      sim.step([d > 0.3 && up ? makeInput(dx / d, dz / d) : makeInput(0, 0)]);
+      up ||= p.vel.y > 10;
+    }
+    const y = p.pos.y;
+    sim.dispose();
+    return y;
+  };
+
+  it('the springs of the town lead back onto the roofs and to the secret stars', () => {
+    expect(spring('w6-l1', [3, 0, -46], [11, -46])).toBeCloseTo(8.8, 1);
+    expect(spring('w6-l1', [11, 0, -16], [11, -9])).toBeCloseTo(12, 1);
+    expect(spring('w6-l2', [7, 0, -61], [1, -61])).toBeCloseTo(10.8, 1);
+    expect(spring('w6-l2', [-5, 10.8, -66.4], [-9, -66.4])).toBeCloseTo(18.2, 1);
+  });
+
+  it('nobody leaves the levels of the town that have bounds, not even from the roofs', () => {
+    for (const id of ['w6-l1', 'w6-l2', 'w6-boss']) {
+      const sim = new Sim(LEVELS[id]), { x0, x1, z0, z1 } = LEVELS[id].bounds!;
+      sim.invincible = true;
+      for (const y of [0.1, 20])
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const at = { x: dx ? (dx > 0 ? x1 - 1 : x0 + 1) : 0, y, z: dz ? (dz > 0 ? z1 - 1 : z0 + 1) : LEVELS[id].spawn[2] };
+          sim.teleport(at);
+          for (let i = 0; i < 90; i++) sim.step([makeInput(dx, dz, i % 40 < 20 ? BTN.jump : i % 40 === 25 ? BTN.roll : 0)]);
+          const { pos } = sim.players[0];
+          expect(pos.x > x0 && pos.x < x1 && pos.z > z0 && pos.z < z1 && pos.y > -1, `${id} ${dx},${dz} von ${y}: ${JSON.stringify(pos)}`).toBe(true);
+        }
+      sim.dispose();
+    }
+  });
+
   it('w1-boss Königshügel: over the bridge, then three ground pounds on the dazed king', () => {
     const sim = new Sim(LEVELS['w1-boss']);
     sim.invincible = true;

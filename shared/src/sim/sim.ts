@@ -544,7 +544,7 @@ export class Sim {
     const b = this.boss;
     if (!b) return;
     if (b.mode === 'defeated') return;
-    const et = this.et;
+    const et = this.et, { r } = BOSS_SIZE[b.kind];
     stepBoss(b, {
       et,
       target: this.nearestPlayer(b.pos, (p) => inArena(b, p.pos)),
@@ -557,7 +557,7 @@ export class Sim {
       if (p.mode === 'bubble') return;
       const hd = Math.hypot(p.pos.x - b.pos.x, p.pos.z - b.pos.z);
       const top = b.pos.y + bossHeight(b);
-      if (b.mode === 'dizzy' && hd < BOSS_SIZE.r + PLAYER_RADIUS && p.pos.y <= top + 0.3 && p.pos.y >= top - 0.8 && p.vel.y <= 0) {
+      if (b.mode === 'dizzy' && hd < r + PLAYER_RADIUS && p.pos.y <= top + 0.3 && p.pos.y >= top - 0.8 && p.vel.y <= 0) {
         // on his head: a ground pound hurts him, a plain jump only bounces off
         if (p.mode === 'groundPound' && hitBoss(b)) {
           this.events |= GEV.bossHit;
@@ -566,12 +566,12 @@ export class Sim {
         bouncePlayer(p, this.tuning, true);
         return;
       }
-      if (hd < BOSS_SIZE.r + PLAYER_RADIUS && overlapY(p.pos.y, b.pos.y, top)) {
+      if (hd < r + PLAYER_RADIUS && overlapY(p.pos.y, b.pos.y, top)) {
         if (bossHarmful(b)) this.hurt(p, b.pos);
         else {
           // he is sitting there: push Spidi out of his body
           const d = hd || 1;
-          const out = BOSS_SIZE.r + PLAYER_RADIUS + 0.02;
+          const out = r + PLAYER_RADIUS + 0.02;
           const at = { x: b.pos.x + ((p.pos.x - b.pos.x) / d) * out, y: p.pos.y, z: b.pos.z + ((p.pos.z - b.pos.z) / d) * out };
           this.characters[i].teleport(at);
           p.pos = at;

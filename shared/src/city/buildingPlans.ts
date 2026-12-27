@@ -145,6 +145,11 @@ type Tier = [x0: number, x1: number, z0: number, z1: number, height: number];
 function block(name: string, unit: number, w: number, d: number, look: Look, tiers: Tier[], floor: number, ground: number): BuildingPlan {
   let y = 0;
   const wings = tiers.map(([x0, x1, z0, z1, h], k): Wing => {
+    // no storey fits above the ground floor: a single one of the whole height
+    if (k === 0 && h * unit < ground + floor / 2) {
+      y += h * unit;
+      return { x0: x0 * unit, x1: x1 * unit, z0: z0 * unit, z1: z1 * unit, y0: 0, floors: 1, ground: h * unit, floor, roof: 'flat', look, door: 0 };
+    }
     const g = k === 0 ? ground : 0, floors = Math.max(1, Math.round((h * unit - g) / floor)) + (k === 0 ? 1 : 0);
     // the storeys share the given height evenly
     const f = (h * unit - g) / (floors - (k === 0 ? 1 : 0));

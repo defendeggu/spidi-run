@@ -4,3 +4,5 @@ node_modules
 .git
 data/leaderboard.json*
 data/profiles.json*
+desktop
+android

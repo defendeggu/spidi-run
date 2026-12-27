@@ -255,6 +255,63 @@ describe('enemies', () => {
   });
 });
 
+describe('Bagger', () => {
+  const pit = (): LevelDef => level([{ type: 'boss', kind: 'bagger', at: [0, 0, -10], arena: 12 }, { type: 'star', id: 'boss', at: [0, 1.2, -10] }], 'boss');
+  const until = (sim: Sim, mode: string) => {
+    for (let i = 0; i < 60 * 20 && sim.boss!.mode !== mode; i++) sim.step([]);
+    expect(sim.boss!.mode).toBe(mode);
+  };
+
+  it('charges straight ahead until the wall stops him, then he is stuck', () => {
+    const sim = new Sim(pit());
+    sim.invincible = true;
+    const b = sim.boss!;
+    until(sim, 'charge');
+    const yaw = b.yaw, from = { ...b.pos };
+    // Spidi steps aside: the digger does not follow
+    sim.teleport({ x: b.pos.x + Math.cos(yaw) * 6, y: 0, z: b.pos.z - Math.sin(yaw) * 6 });
+    until(sim, 'dizzy');
+    expect(b.yaw).toBe(yaw);
+    expect(Math.hypot(b.pos.x - b.home.x, b.pos.z - b.home.z)).toBeCloseTo(12 - 2.5, 1);
+    expect(Math.hypot(b.pos.x - from.x, b.pos.z - from.z)).toBeGreaterThan(1);
+    sim.dispose();
+  });
+
+  it('a charge hurts whoever stands in the way', () => {
+    const sim = new Sim(pit());
+    const b = sim.boss!, p = sim.players[0];
+    until(sim, 'charge');
+    p.invuln = 0;
+    const before = p.health;
+    sim.teleport({ x: b.pos.x - Math.sin(b.yaw) * 2.6, y: 0, z: b.pos.z - Math.cos(b.yaw) * 2.6 });
+    for (let i = 0; i < 20; i++) sim.step([]);
+    expect(p.health).toBeLessThan(before);
+    sim.dispose();
+  });
+
+  it('three pounds beat him; from phase 2 on his shovel sends shockwaves', () => {
+    const sim = new Sim(pit());
+    sim.invincible = true;
+    const b = sim.boss!, waves: number[] = [];
+    for (let ph = 0; ph < 3; ph++) {
+      let n = 0;
+      for (let i = 0; i < 60 * 25; i++) {
+        sim.step([]);
+        if (sim.boss!.mode === 'dizzy') break;
+        if (sim.events & GEV.slam) n++;
+      }
+      waves.push(n);
+      sim.teleport({ x: b.pos.x, y: b.pos.y + bossHeight(b) + 1.2, z: b.pos.z });
+      for (let i = 0; i < 60; i++) sim.step([makeInput(0, 0, i === 2 ? BTN.stomp : 0)]);
+      expect(b.hp).toBe(2 - ph);
+    }
+    expect(waves).toEqual([0, 1, 2]);
+    expect(b.mode).toBe('defeated');
+    expect(sim.enemies).toHaveLength(0);
+    sim.dispose();
+  });
+});
+
 describe('König Wackler', () => {
   const arena = (): LevelDef => level([{ type: 'boss', kind: 'koenig-wackler', at: [0, 0, -10], arena: 11 }, { type: 'star', id: 'boss', at: [0, 1.2, -10] }], 'boss');
 

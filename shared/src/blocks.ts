@@ -11,7 +11,8 @@ import { DECOR_FOOTPRINTS } from './blockFootprints';
 export type BlockShape = 'box' | 'ramp' | 'cylinder';
 
 /** Looks of the procedural textures (the grey ones belong to the test level). */
-export type BlockLook = 'grass' | 'dirt' | 'stone' | 'wood' | 'bark' | 'cloud' | 'floor' | 'wall' | 'step' | 'ramp' | 'accent' | 'platform';
+export type BlockLook = 'grass' | 'dirt' | 'stone' | 'wood' | 'bark' | 'cloud' | 'floor' | 'wall' | 'step' | 'ramp' | 'accent' | 'platform'
+  | 'asphalt' | 'paving' | 'concrete' | 'truss' | 'girder' | 'container' | 'hull' | 'barrier';
 
 export interface BlockDef {
   shape: BlockShape;
@@ -38,6 +39,17 @@ export const BLOCKS = {
   stump: { shape: 'cylinder', size: [2, 1, 2], look: 'bark' },
   /** round masonry: castle towers, the basin of the fountain */
   tower: { shape: 'cylinder', size: [4, 6, 4], look: 'stone' },
+  /** Spidi town: roads and pavements */
+  asphalt: { shape: 'box', size: [1, 1, 1], look: 'asphalt' },
+  paving: { shape: 'box', size: [1, 1, 1], look: 'paving' },
+  /** building site: floors and pillars, lattice of a crane, steel beam */
+  concrete: { shape: 'box', size: [1, 1, 1], look: 'concrete' },
+  'concrete-ramp': { shape: 'ramp', size: [1, 1, 1], look: 'concrete' },
+  truss: { shape: 'box', size: [2, 2, 2], look: 'truss' },
+  girder: { shape: 'box', size: [4, 0.5, 0.8], look: 'girder' },
+  /** harbour: shipping container (its colour follows from its place), hull of a ship */
+  container: { shape: 'box', size: [6, 2.6, 2.4], look: 'container' },
+  hull: { shape: 'box', size: [10, 3, 30], look: 'hull' },
 } satisfies Record<string, BlockDef>;
 
 export type BlockKind = keyof typeof BLOCKS;

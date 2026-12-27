@@ -1,4 +1,4 @@
-import { bossPhase, DEFAULT_ENEMY_TUNING, DEFAULT_TUNING, ENEMY_SLIDERS, maxHealth, TUNING_SLIDERS, type EnemyTuning, type Tuning } from '@spidi/shared';
+import { BOSS_NAMES, bossPhase, DEFAULT_ENEMY_TUNING, DEFAULT_TUNING, ENEMY_SLIDERS, maxHealth, TUNING_SLIDERS, type EnemyTuning, type Tuning } from '@spidi/shared';
 import type { Game } from '../game';
 import { input } from '../input/input';
 import { html, setHtml } from './html';
@@ -141,7 +141,7 @@ export class DebugOverlay {
       `Gegner ${sim.enemies.filter((e) => e.alive && e.mode !== 'dead').length}/${sim.enemies.length}  Schüsse ${sim.projectiles.filter((q) => q.alive).length}`,
       ...(sim.portals.length ? [`Portale ${sim.portals.filter((q) => q.open).length}/${sim.portals.length} offen  gewählt ${sim.run.portal ?? '–'}`] : []),
       ...(this.game.view.city ? [`Stadt   ${this.game.view.city.buildings} Gebäude  ${this.game.view.city.visible}/${this.game.view.city.walkers.length} Passanten im Bild`] : []),
-      ...(sim.boss ? [`Boss   ${sim.boss.mode} (${sim.boss.modeTicks}) LP ${sim.boss.hp} Phase ${bossPhase(sim.boss) + 1} Wellen ${sim.boss.waves.length}`] : []),
+      ...(sim.boss ? [`Boss   ${BOSS_NAMES[sim.boss.kind]} ${sim.boss.mode} (${sim.boss.modeTicks}) LP ${sim.boss.hp} Phase ${bossPhase(sim.boss) + 1} Wellen ${sim.boss.waves.length}`] : []),
     ].join('\n');
   }
 

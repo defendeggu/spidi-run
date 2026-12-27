@@ -4,6 +4,24 @@ Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.
 
 ## [Unreleased]
 
+## [0.9.0] – 2026-12-27 · Spidi-Stadt, Windows- und Android-App
+
+### Neu
+- **Spidi-Stadt**, die zweite Welt mit drei Levels zu je 4 Sternen und einem Boss:
+  - **Altstadt-Dächer**: über Treppen und Dächer, an Wäscheleinen vorbei, zur Kirche. Wer fällt, landet auf der Strasse und klettert wieder hoch.
+  - **Grossbaustelle**: Rohbau, Container, Stahlträger und schwebende Kranhaken, ebenfalls ohne Abgrund.
+  - **Hafenrundfahrt**: Stege, Boote und ein Frachter bis zum Leuchtturm. Hier kann man ins Wasser fallen.
+  - **Baggergrube** mit dem Boss **Bagger**: Er nimmt Anlauf und kracht in die Absperrung. Dann auf sein Dach springen und stampfen, dreimal.
+- Vier neue Portale im Burghof (ab 5, 6, 7 und 12 Sternen). Zeitjagd und Levelliste haben einen Umschalter für die Welt.
+- **Windows-App**: Installer mit Spiel und Server in einem eigenen Fenster.
+- **Android-App** (APK, ab Android 7): das ganze Spiel ohne Internet. Profile und Bestzeiten bleiben auf dem Gerät, die gemeinsame Rangliste fehlt dort noch.
+- Jede Version erscheint ab jetzt als GitHub-Release mit beiden Dateien.
+- Für Levelbauer: Bausteine Asphalt, Pflaster, Beton, Stahlträger, Container und Schiffsrumpf, Plattformen als Kranhaken oder Boot, Laternen, Wäscheleinen, Hütchen, Leuchtturm, Wasser und unsichtbare Levelgrenzen.
+- Debug-Overlay: Name des Bosses, Regler für den Bagger.
+
+### Behoben
+- Einstöckige Geschäftshäuser hatten Fenster über dem Dach.
+
 ## [0.8.0] – 2026-12-26 · Lautstärke, dynamische Auflösung, Bausteine für die Stadt
 
 ### Neu

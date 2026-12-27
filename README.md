@@ -6,12 +6,14 @@ Touch, Docker und permanente Rangliste. Gameplay im Geist von *Super Mario 64* m
 
 ![Hauptmenü](docs/menu.jpg)
 
-## Stand: Version 0.8.0
+## Stand: Version 0.9.0
 
-**Welt 1 „Klötzchen-Wiese“** ist spielbar: fünf Levels und der Boss.
+Zwei Welten sind spielbar: die **Klötzchen-Wiese** (fünf Levels und Boss) und die **Spidi-Stadt** (drei Levels und Boss).
+
+Spielen im Browser ([Docker](#starten)), als [Windows-App](#windows-app) oder als [Android-App](#android-app).
 
 Das Abenteuer beginnt im **Burghof**: Jedes Level hat dort ein Portal, das sich mit genug Sternen öffnet
-(0, 1, 2, 3, 4 und 7 für den Boss). Schilder und eine Kletterecke laden zum Üben ein.
+(Wiese: 0, 1, 2, 3, 4 und 7 für den Boss; Stadt: 5, 6, 7 und 12). Schilder und eine Kletterecke laden zum Üben ein.
 
 ![Burghof](docs/burghof.jpg)
 
@@ -23,6 +25,10 @@ Das Abenteuer beginnt im **Burghof**: Jedes Level hat dort ein Portal, das sich 
 | Brückenweg | Lange Brücke, Holzstufen, Stachler und Schützen, Geheiminsel unter der Brücke |
 | Wolkenturm | Spirale aus Baumstümpfen um einen Riesenstumpf, Wolkenpfad zur Wolkeninsel |
 | Königshügel | Boss **König Wackler** auf seinem Grashügel |
+| **Spidi-Stadt:** Altstadt-Dächer | Über Treppen und Dächer, an Wäscheleinen vorbei, zur Kirche; wer fällt, landet auf der Strasse |
+| Grossbaustelle | Rohbau, Container, Stahlträger und schwebende Kranhaken, ohne Abgrund |
+| Hafenrundfahrt | Stege, Boote und ein Frachter voller Container bis zum Leuchtturm; daneben ist Wasser |
+| Baggergrube | Boss **Bagger**: ausweichen, bis er in die Absperrung kracht |
 
 Jedes Level hat 4 Sterne: Ziel, 100 Münzen, 8 rote Münzen und einen geheimen Stern. Dazu Herzen (3, Abgrund
 kostet eines, ohne Herzen zurück zum Checkpoint), Kisten, Federn und Checkpoints. Die Zeitjagd trägt Zeiten in
@@ -32,6 +38,8 @@ die Rangliste ein.
 | --- | --- |
 | ![Alpweg](docs/alpweg.jpg) | ![Bachtobel](docs/bachtobel.jpg) |
 | ![Inselsprung](docs/inselsprung.jpg) | ![König Wackler](docs/koenig-wackler.jpg) |
+| ![Altstadt-Dächer](docs/altstadt.jpg) | ![Grossbaustelle](docs/grossbaustelle.jpg) |
+| ![Hafenrundfahrt](docs/hafenrundfahrt.jpg) | ![Bagger](docs/bagger.jpg) |
 
 **Figuren** (Hauptmenü → *Figur*): Spidi, der Skirennfahrer im Käse-Dress, Murmeltier Murmeli, Alpkuh Lotti,
 Roboter Blechbert, Schneemann Flöckli und die Kugel. Alle sind gleich schnell und springen gleich hoch.
@@ -57,7 +65,8 @@ langsamer, ein Leuchtpfeil zeigt den Weg. Zeiten kommen in eine eigene Rangliste
 
 **Gegner**: Wackler (draufspringen oder schlagen), Stachler (nur schlagen), Hüpfer (draufspringen), Schütze
 (Schild hoch, der Schuss fliegt zurück). König Wackler: über die Schockwellen springen, wenn er benommen sitzt
-auf den Kopf springen und stampfen – dreimal.
+auf den Kopf springen und stampfen – dreimal. Bagger: zur Seite, wenn er Anlauf nimmt; steckt er fest, auf sein
+Dach springen und stampfen – auch dreimal.
 
 ## Starten
 
@@ -75,6 +84,34 @@ npm test           # Vitest
 npm run typecheck
 npm run build      # danach: npm start → http://localhost:8091
 ```
+
+## Windows-App
+
+Spiel und Server laufen in einem eigenen Fenster, ohne Docker und ohne Browser.
+
+1. Bei den [Releases](https://github.com/defendeggu/spidi-run/releases) die Datei `Spidi-Run-Setup-<Version>.exe` herunterladen und starten.
+2. Windows SmartScreen meldet beim ersten Mal „Der Computer wurde durch Windows geschützt“, weil der Installer nicht
+   kostenpflichtig signiert ist: **Weitere Informationen → Trotzdem ausführen**.
+3. Installationsordner wählen. Spidi Run steht danach im Startmenü und auf dem Desktop.
+
+- `F11` schaltet das Vollbild ein und aus. Gamepads funktionieren wie im Browser.
+- Rangliste, Profile und Einstellungen liegen unter `%APPDATA%\Spidi Run` und bleiben bei Updates und beim Deinstallieren erhalten.
+- Andere Geräte im Heimnetz können `http://<IP-dieses-Rechners>:8091` im Browser öffnen, wenn die Windows-Firewall private
+  Netzwerke zulässt. Ist der Port belegt, nimmt die App den nächsten freien.
+- Update: die neue Setup-Datei einfach darüber installieren.
+
+## Android-App
+
+Für Handys und Tablets ab Android 7. Das ganze Spiel steckt in der App und läuft ohne Internet.
+
+1. Bei den [Releases](https://github.com/defendeggu/spidi-run/releases) auf dem Gerät die Datei `Spidi-Run-<Version>.apk` herunterladen und öffnen.
+2. Android fragt beim ersten Mal, ob der Browser Apps installieren darf: erlauben und die Installation bestätigen.
+
+- Profile, Sterne und Bestzeiten bleiben auf dem Gerät. Die gemeinsame Rangliste und der Abgleich mit anderen Geräten
+  brauchen einen Server und fehlen in der App noch.
+- Die Zurück-Taste wirkt wie `Esc`: Pause, ein Menü zurück; im Hauptmenü zweimal drücken beendet das Spiel.
+- Update: die neue APK darüber installieren. Beim Deinstallieren geht der Spielstand verloren.
+- Bleibt der Bildschirm leer, ist «Android System WebView» zu alt (ab Version 111): im Play Store aktualisieren.
 
 ## Steuerung
 
@@ -140,17 +177,34 @@ Nach jeder Änderung `npm test`: Die Tests prüfen das Format, ob jeder Stern un
 und ein Bot spielt jedes Level bis zum Ziel (`shared/src/levels/playthrough.test.ts` – Route anpassen, wenn sich
 der Weg ändert).
 
+## Release erstellen
+
+Jede Version bekommt ein GitHub-Release mit Windows-Installer und APK. Beides baut `.github/workflows/apps.yml`, installiert
+es (Windows, Android-Emulator) und startet ein Level.
+
+1. Version in `package.json`, `client/`, `server/`, `shared/` und `desktop/package.json` samt beiden Lockfiles setzen, Abschnitt im
+   `CHANGELOG.md` schreiben, nach `main` mergen.
+2. Tag setzen: `git tag v0.9.0 && git push origin v0.9.0`. Der Abschnitt aus dem Changelog wird zum Release-Text.
+
+Die APK ist mit einem festen Schlüssel signiert, der nur als Secret im Repo liegt (`ANDROID_KEYSTORE_BASE64`: PKCS12-Datei
+mit Alias `spidi-run`, `ANDROID_KEYSTORE_PASSWORD`). Mit einem anderen Schlüssel lässt sich eine installierte App nicht
+aktualisieren. Pull Requests an den Apps bauen nur zur Probe, die APK dann mit einem Wegwerf-Schlüssel.
+
+Windows-App in der Entwicklung: `npm run build -w client`, dann in `desktop/` `npm ci` und `npm start`.
+
 ## Aufbau
 
 ```
 shared/src/   Spiellogik ohne DOM: sim/ (60-Hz-Simulation, Sammeln, Kampf), physics/ (Rapier-Kapselung),
               player/ (Zustandsmaschine, tuning.ts, Eingaben), enemies/ (Gegner, Boss),
-              levels/ (Burghof, Welt 1, Testgelände, Validierung, Erreichbarkeit), levelSchema.ts, blocks.ts, leaderboard.ts, progress.ts (Profile, Freischaltung)
+              levels/ (Burghof, Klötzchen-Wiese, Spidi-Stadt, Testgelände, Validierung, Erreichbarkeit), levelSchema.ts, blocks.ts, leaderboard.ts, progress.ts (Profile, Freischaltung)
 client/src/   camera/ (Verfolgerkamera), input/ (Gamepad, Tastatur/Maus, Touch), render/ (Level, Gelände,
               Himmel, Objekte, Gegner, figures/ = Spielfiguren, skier/ = Skirennfahrer), ui/ (Menüs, Profile, HUD, Debug-Overlay, html.ts), audio/,
               game.ts (Spielschleife), playerView.ts (Figur, Kamera und HUD eines Spielers)
 client/public/cc0/   Kenney-Modelle (CC0): Vorlage für die Kollisionsformen der Deko, nicht mehr angezeigt
 scripts/      fetch-assets.mjs, footprints.mjs
+desktop/      Windows-App (Electron): startet server/src/app.ts und zeigt das Spiel im Fenster
+android/      Android-App: WebView mit dem gebauten Spiel, ohne Gradle (build.mjs), smoke.mjs = Probelauf
 server/src/   app.ts (HTTP, Statik, CSP, Rangliste, Profile), leaderboard.ts, profiles.ts, jsonFile.ts (sicheres Speichern)
 ```
 

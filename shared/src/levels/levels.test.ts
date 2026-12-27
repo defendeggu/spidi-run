@@ -62,10 +62,13 @@ describe('reachability', () => {
     expect(r.unreachable).toHaveLength(2);
   });
 
-  it('the leaderboard knows all levels and bosses of world 1 with their minimum times', () => {
-    expect(RANKED.levels.map((l) => l.id)).toEqual(['w1-l4', 'w1-l1', 'w1-l5', 'w1-l2', 'w1-l3']);
-    expect(RANKED.bosses.map((l) => l.id)).toEqual(['w1-boss']);
-    expect(RANKED.worlds[0].minTimeMs).toBe([...RANKED.levels, ...RANKED.bosses].reduce((s, l) => s + l.minTimeMs, 0));
+  it('the leaderboard knows all levels and bosses with their minimum times', () => {
+    expect(RANKED.levels.map((l) => l.id)).toEqual(['w1-l4', 'w1-l1', 'w1-l5', 'w1-l2', 'w1-l3', 'w6-l1', 'w6-l2', 'w6-l3']);
+    expect(RANKED.bosses.map((l) => l.id)).toEqual(['w1-boss', 'w6-boss']);
+    WORLDS.forEach((w, i) => {
+      const of = [...RANKED.levels, ...RANKED.bosses].filter((r) => w.levels.some((l) => l.id === r.id));
+      expect(RANKED.worlds[i].minTimeMs).toBe(of.reduce((s, l) => s + l.minTimeMs, 0));
+    });
   });
 });
 

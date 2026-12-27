@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DT, type EnemyKind, type Sim, type StarId } from '@spidi/shared';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { BaggerModel } from './bagger';
 import { EnemyModel, BossModel } from './enemies';
 import { boxUv, merge } from './geometry';
 import { surface, surfaceMaterial } from './textures';
@@ -101,7 +102,7 @@ export class EntityView {
   private crates: THREE.Mesh[] = [];
   private flags: THREE.Mesh[] = [];
   private enemies: EnemyModel[] = [];
-  private boss: BossModel | null = null;
+  private boss: BossModel | BaggerModel | null = null;
   private shots: THREE.Mesh[] = [];
   private waves: THREE.Mesh[] = [];
   private time = 0;
@@ -199,7 +200,7 @@ export class EntityView {
 
     for (const e of sim.enemies) this.addEnemy(e.kind);
     if (sim.boss) {
-      this.boss = new BossModel();
+      this.boss = sim.boss.kind === 'bagger' ? new BaggerModel() : new BossModel();
       this.group.add(this.boss.group);
     }
   }

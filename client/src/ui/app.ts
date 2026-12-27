@@ -41,6 +41,8 @@ export class App {
   /** devices of the two players (empty = nobody has chosen yet) */
   devices: Device[] = [];
   screen = '';
+  /** world shown in the level list */
+  world = 0;
 
   constructor() {
     this.backdrop = new Backdrop(this.prefs.figure);

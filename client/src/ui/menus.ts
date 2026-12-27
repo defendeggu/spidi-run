@@ -1,3 +1,4 @@
+import { isAndroidApp } from '../android';
 import { allBoards, cleanName, countStars, isOpen, LEVELS, MAX_PROFILES, NAME_MAX, PROFILE_COLORS, starsNeeded, STAR_NAMES, WORLDS, type LeaderboardEntry, type LeaderboardSubmission, type Profile } from '@spidi/shared';
 import { formatTime, type GameMode, type RunResult } from '../game';
 import { bubbleButton, cycleDevice, DEVICE_NAMES, usableDevices } from '../input/devices';
@@ -94,7 +95,7 @@ export function showProfiles(app: App, then: () => void, back: () => void) {
     <div class="menu panel wide profiles">
       <h2>Wer spielt?</h2>
       <p class="hint">Jedes Profil sammelt eigene Sterne und merkt sich Figur und Hilfemodus.${app.coop ? ' Zu zweit sammelt ihr zusammen in ein Profil.' : ''}</p>
-      ${profiles.online === false ? html`<div class="notice">Der Server ist nicht erreichbar. Alles wird auf diesem Gerät gespeichert und später abgeglichen.</div>` : ''}
+      ${profiles.online === false && !isAndroidApp() ? html`<div class="notice">Der Server ist nicht erreichbar. Alles wird auf diesem Gerät gespeichert und später abgeglichen.</div>` : ''}
       ${list.length ? html`<div class="profile-list">
         ${list.map((p) => html`<button class="big profile-pick ${p.id === active?.id ? 'sel' : ''}" style="border-left-color:${p.color}" data-a="pick" data-id="${p.id}" ${p.id === active?.id ? html`autofocus` : ''}>
           <span class="name">${p.name}</span><span class="stars-total">★ ${countStars(p.stars)}</span><small>${figureById(p.figure).name}${p.assist ? ' · Hilfemodus' : ''}</small>
@@ -265,17 +266,18 @@ export function showCoop(app: App) {
 }
 
 /**
- * Level list of world 1. The time trial has all levels open; in the adventure the list is the short cut
+ * Level list of a world, with a switch between the worlds. The time trial has all levels open; in the adventure the list is the short cut
  * from the pause menu of the Burghof and shows what is still locked.
  */
 export function showWorld(app: App, mode: GameMode, back: () => void = () => (app.coop ? app.showCoop() : app.showMain())) {
-  const world = WORLDS[0];
+  const world = WORLDS[app.world] ?? WORLDS[0];
   const prog = app.profiles.progress;
   const total = countStars(prog.stars);
   const hub = mode === 'adventure';
   app.setScreen('world', html`
     <div class="menu panel wide">
-      <h2>${app.coop ? 'Zu zweit · ' : ''}${mode === 'timetrial' ? 'Zeitjagd' : 'Abenteuer'} · Welt 1 „${world.name}“</h2>
+      <h2>${app.coop ? 'Zu zweit · ' : ''}${mode === 'timetrial' ? 'Zeitjagd' : 'Abenteuer'}</h2>
+      <div class="toggle worlds">${WORLDS.map((w, i) => html`<button class="${w === world ? 'sel' : ''}" data-a="world" data-id="${i}">${w.name}</button>`)}</div>
       <p class="hint">${mode === 'timetrial'
         ? 'Auf Zeit bis zum Ziel – die Zeit kommt in die Rangliste.'
         : 'Jedes Level hat 4 Sterne: Ziel, 100 Münzen, 8 rote Münzen und einen geheimen Stern.'}</p>
@@ -300,7 +302,13 @@ export function showWorld(app: App, mode: GameMode, back: () => void = () => (ap
     assist: () => {
       app.prefs.assist = !app.prefs.assist;
       app.savePrefs();
-      showWorld(app, mode);
+      showWorld(app, mode, back);
+    },
+    world: (el) => {
+      const dim = app.ui.classList.contains('dim');
+      app.world = Number(el.dataset.id);
+      showWorld(app, mode, back);
+      app.ui.classList.toggle('dim', dim);
     },
     play: (el) => app.startLevel(LEVELS[el.dataset.id!], mode),
     test: (el) => app.startLevel(LEVELS[el.dataset.id!], mode),
@@ -319,11 +327,11 @@ export function showResults(app: App, r: RunResult, starsBefore: Profile['stars'
   // in the adventure the next level has to be open
   const next = following && (!adventure || app.isOpen(following.id)) ? following : undefined;
   const missing = following && !next ? starsNeeded(following.id) - countStars(stars) : 0;
-  const opened = adventure && !app.debug ? (world?.levels ?? []).filter((l) => !isOpen(l.id, starsBefore) && isOpen(l.id, stars)) : [];
+  const opened = adventure && !app.debug ? WORLDS.flatMap((w) => w.levels).filter((l) => !isOpen(l.id, starsBefore) && isOpen(l.id, stars)) : [];
   const medal = lv.par && !r.assist ? (r.timeMs <= lv.par.gold ? 'gold' : r.timeMs <= lv.par.silver ? 'silver' : 'bronze') : null;
   // the assist mode has a board per level, but none for bosses
   const noBoard = r.assist && lv.kind === 'boss';
-  const ranked = r.mode === 'timetrial' && lv.kind !== 'test' && !noBoard;
+  const ranked = r.mode === 'timetrial' && lv.kind !== 'test' && !noBoard && !isAndroidApp();
   const team = r.players > 1;
   app.setScreen('results', html`
     <div class="menu panel overlay results-panel">
@@ -355,6 +363,7 @@ export function showResults(app: App, r: RunResult, starsBefore: Profile['stars'
     world: () => {
       if (adventure) return app.enterHub(lv.id);
       app.quitGame();
+      if (world) app.world = WORLDS.indexOf(world);
       app.showWorld(r.mode);
     },
     submit: (el) => {
@@ -452,6 +461,16 @@ export function showCredits(app: App) {
 }
 
 export function showLeaderboard(app: App) {
+  if (isAndroidApp()) {
+    app.setScreen('board', html`
+      <div class="menu panel wide">
+        <h2>Rangliste</h2>
+        <div class="notice">Die Android-App spielt ohne Server. Deine Bestzeiten stehen in der Zeitjagd bei jedem Level; die gemeinsame Rangliste gibt es im Browser und in der Windows-App.</div>
+        <div class="row"><button data-a="back" autofocus>Zurück</button></div>
+      </div>`);
+    app.bind({ back: () => app.showMain() });
+    return;
+  }
   const boards = allBoards();
   const render = (board: string, entries: LeaderboardEntry[] | null, error = '') => {
     app.setScreen('board', html`

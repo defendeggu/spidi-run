@@ -134,6 +134,9 @@ export interface EnemyTuning {
   /** after a slam: sits dazed, now a ground pound on the head counts */
   bossDizzyMs: [number, number, number];
   bossHitMs: number;
+  /** Bagger: takes aim, then charges (speed per phase) */
+  diggerAimMs: number;
+  diggerChargeSpeed: [number, number, number];
   shockwaveSpeed: number;
   shockwaveWidth: number;
   shockwaveHeight: number;
@@ -159,6 +162,8 @@ export const DEFAULT_ENEMY_TUNING: Readonly<EnemyTuning> = Object.freeze({
   bossJumpMs: 1000,
   bossDizzyMs: [3500, 3000, 2600],
   bossHitMs: 1400,
+  diggerAimMs: 900,
+  diggerChargeSpeed: [9, 11, 13],
   shockwaveSpeed: 7,
   shockwaveWidth: 0.7,
   shockwaveHeight: 0.6,
@@ -256,6 +261,8 @@ export function pacedEnemies(e: EnemyTuning, pace: number): EnemyTuning {
     bossWindupMs: e.bossWindupMs / pace,
     bossJumpMs: e.bossJumpMs / pace,
     bossDizzyMs: three(e.bossDizzyMs, 1 / pace),
+    diggerAimMs: e.diggerAimMs / pace,
+    diggerChargeSpeed: three(e.diggerChargeSpeed, pace),
     shockwaveSpeed: e.shockwaveSpeed * pace,
   };
 }
@@ -296,6 +303,7 @@ export const TUNING_SLIDERS: { key: keyof Tuning; label: string; min: number; ma
 
 /** Sliders of the debug overlay for the enemies (single numbers only). */
 export const ENEMY_SLIDERS: { key: keyof EnemyTuning; label: string; min: number; max: number; step: number }[] = [
+  { key: 'diggerAimMs', label: 'Bagger zielt ms', min: 200, max: 3000, step: 50 },
   { key: 'wacklerSpeed', label: 'Wackler m/s', min: 0.2, max: 6, step: 0.1 },
   { key: 'chaseSpeed', label: 'Verfolgen m/s', min: 0.2, max: 8, step: 0.1 },
   { key: 'huepferWaitMs', label: 'Hüpfer Pause ms', min: 200, max: 4000, step: 100 },

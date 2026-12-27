@@ -11,6 +11,7 @@ dessen CLAUDE.md). Solche Notizen nie im Repo ablegen.
 - npm test           # Vitest
 - npm run typecheck
 - npm run build
+- Apps: desktop/ (Electron, eigenes package.json) und android/ (WebView, ohne Gradle), gebaut von .github/workflows/apps.yml
 
 ## Regeln
 - Spiellogik gehört nach shared/, ohne DOM- oder Three.js-Import. Feste 60 Hz, deterministisch.
@@ -25,4 +26,6 @@ dessen CLAUDE.md). Solche Notizen nie im Repo ablegen.
 - Keine neuen Laufzeit-Abhängigkeiten ohne Rückfrage. Keine Assets aus dem Internet zur Laufzeit.
 - Nur CC0-Assets (Kenney, ambientCG). Keine Marken/Figuren von Nintendo oder anderen.
 - Vor jedem Commit: typecheck + test grün. CHANGELOG.md pflegen (SemVer).
+- Jede Version wird mit Tag `vX.Y.Z` als GitHub-Release mit Windows-Installer und APK veröffentlicht (README, "Release erstellen").
+  Die Version steht auch in desktop/package.json. Den Signaturschlüssel nie ins Repo legen.
 - Neue Mechanik = Test in shared/ + Eintrag im Debug-Overlay (client/src/ui/debug.ts).

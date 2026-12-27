@@ -23,7 +23,7 @@ export class Sky {
   private dome: THREE.Mesh;
   private env: THREE.WebGLRenderTarget;
 
-  constructor(theme: Theme, centre: { x: number; z: number }, radius: number, floor: number) {
+  constructor(theme: Theme, centre: { x: number; z: number }, radius: number, floor: number, fogSea = true) {
     const sunDir = new THREE.Vector3(...theme.sunDir).normalize();
     this.uniforms = {
       uTime: { value: 0 }, uSun: { value: sunDir }, uZenith: { value: new THREE.Color(theme.sky) }, uHorizon: { value: new THREE.Color(theme.horizon) },
@@ -68,7 +68,8 @@ void main() {
     this.env = pmrem.fromScene(only, 0.02, 1, 2000);
     pmrem.dispose();
 
-    this.group.add(this.dome, mountains(theme, centre, radius, floor), this.fogSea(theme, centre, radius, floor));
+    this.group.add(this.dome, mountains(theme, centre, radius, floor));
+    if (fogSea) this.group.add(this.fogSea(theme, centre, radius, floor));
   }
 
   get environment() {

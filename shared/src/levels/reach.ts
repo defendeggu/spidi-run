@@ -1,7 +1,7 @@
 import { entitiesOf, type LevelDef, type V3 } from '../levelSchema';
 import { PLAYER_HEIGHT } from '../player/player';
 import { DEFAULT_TUNING, type Tuning } from '../player/tuning';
-import { blockBounds, levelSurfaces, type Surface } from './geometry';
+import { blockBounds, buildingPlots, levelSurfaces, type Surface } from './geometry';
 
 /**
  * Reachability test (concept chapter 10): a graph of the walkable surfaces with an edge wherever
@@ -57,9 +57,9 @@ function jumpReach(t: Tuning, h: number, dy: number, speed = t.runSpeed) {
   return speed * (up + down) * SAFETY;
 }
 
-/** Surfaces you can stand on: tops of blocks that no other block covers. */
+/** Surfaces you can stand on: tops of blocks that no other block or building covers. */
 function standable(level: LevelDef): Surface[] {
-  const covers = (level.blocks ?? []).map(blockBounds);
+  const covers = [...(level.blocks ?? []).map(blockBounds), ...buildingPlots(level)];
   return levelSurfaces(level).filter((s) => !covers.some((c) => Math.abs(c.y0 - s.y) < 1e-6 && c.x0 <= s.x0 && c.x1 >= s.x1 && c.z0 <= s.z0 && c.z1 >= s.z1));
 }
 
