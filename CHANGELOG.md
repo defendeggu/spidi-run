@@ -4,7 +4,7 @@ Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.
 
 ## [Unreleased]
 
-## [0.10.0] – Unveröffentlicht · Spidi ist die rote Kugel
+## [0.10.0] – 2027-01-01 · Spidi ist die rote Kugel
 
 ### Neu
 - **Update-Knopf in den Credits**, wie in allen Spidi-Spielen: Er sucht bei GitHub nach der neuesten Version, aber nur auf Knopfdruck. Windows lädt den Installer, prüft die Prüfsumme, installiert und startet neu. Android bietet die neue APK an. Mit Docker aktualisiert er den Server, geschützt mit einem Passwort, einmal einrichten mit `scripts/update-docker.sh install`.
