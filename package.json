@@ -16,6 +16,7 @@
     "build": "npm run build -w client && npm run build -w server",
     "start": "node server/dist/index.cjs",
     "test": "vitest run",
+    "kit:check": "node scripts/kit-check.mjs",
     "typecheck": "tsc -p client --noEmit && tsc -p server --noEmit && tsc -p shared --noEmit",
     "assets": "node scripts/fetch-assets.mjs && node scripts/footprints.mjs"
   },
