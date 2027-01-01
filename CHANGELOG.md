@@ -11,6 +11,9 @@ Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.
 - Der Skirennfahrer im Käse-Dress heisst neu **Cheesy** und bleibt wählbar. Profile, die ihn gewählt haben, behalten ihn.
 - App-Symbol für Windows und Android mit der roten Kugel.
 
+### Intern
+- Die Personen der Stadt kommen neu als Kopie aus dem Spidi Kit (`client/src/kit/`), der Sammlung der gemeinsamen Modelle aller Spidi-Spiele. Am Aussehen ändert sich nichts. `npm run kit:check` prüft die Kopien, auch in der CI.
+
 ## [0.9.0] – 2026-12-27 · Spidi-Stadt, Windows- und Android-App
 
 ### Neu
