@@ -1,4 +1,4 @@
-import { BOSS_NAMES, countStars, DT, enemyTuningDefaults, EV, GEV, isOpen, maxHealth, Sim, STAR_NAMES, tuningDefaults, type LevelDef, type Profile, type StarId } from '@spidi/shared';
+import { BOSS_NAMES, countStars, DT, enemyTuningDefaults, EV, GEV, isOpen, maxHealth, Sim, STAR_NAMES, tuningDefaults, type Extras, type LevelDef, type Profile, type StarId } from '@spidi/shared';
 import { audio } from './audio/audio';
 import { bubbleButton, SOLO_SLOT, slotsFor, type Device } from './input/devices';
 import { input, KEYS, padKindAt, type Controls } from './input/input';
@@ -30,6 +30,8 @@ export interface PlayerSetup {
   figure: string;
   assist: boolean;
   color?: string;
+  /** what Spidi wears from the other Spidi games */
+  extras?: Extras;
   /** split screen: what this player plays with */
   device?: Device;
 }
@@ -105,7 +107,7 @@ export class Game {
       const hint = i > 0 ? '' : `${opts.debug ? 'Debug: F1 Freiflug · ' : ''}Esc / Start: Pause`;
       const d = setup.device;
       const button = split && d ? bubbleButton(d, d === 'pad0' || d === 'pad1' ? padKindAt(Number(d.slice(3))) : null) : undefined;
-      return new PlayerView(this.view.scene, hudLayer, this.sim, i, opts.players.length, { level: opts.level, before: opts.before, figure: setup.figure, color: setup.color, total, hint, bubbleButton: button });
+      return new PlayerView(this.view.scene, hudLayer, this.sim, i, opts.players.length, { level: opts.level, before: opts.before, figure: setup.figure, color: setup.color, extras: setup.extras, total, hint, bubbleButton: button });
     });
     if (opts.debug) this.debug = new DebugOverlay(hudLayer, this);
   }

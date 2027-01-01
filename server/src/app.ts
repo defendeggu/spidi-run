@@ -10,6 +10,7 @@ import { ServerUpdater, type UpdateOptions } from './kit/updateServer';
 import { fromLan } from './lan';
 import { Leaderboard } from './leaderboard';
 import { Profiles } from './profiles';
+import { fromApp, type SpidiLink, type SpidiState } from './spidiLink';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -43,6 +44,9 @@ const SAVES_PER_MINUTE = 120;
 /** largest request body (characters) */
 const MAX_BODY = 16 * 1024;
 
+/** what the server needs of the link to the Spidi Hub */
+type Link = Pick<SpidiLink, 'changed' | 'state' | 'choose'>;
+
 export interface AppOptions {
   staticDir: string;
   dataDir: string;
@@ -60,6 +64,7 @@ export function createApp({ staticDir, dataDir, ranked, update }: AppOptions) {
   const updater = new ServerUpdater(dataDir, version, update);
   const leaderboard = new Leaderboard(join(dataDir, 'leaderboard.json'), ranked);
   const profiles = new Profiles(join(dataDir, 'profiles.json'));
+  let link: Link | null = null;
   const posts = new Map<string, { count: number; reset: number }>();
 
   function json(res: ServerResponse, status: number, body: unknown) {
@@ -118,11 +123,14 @@ export function createApp({ staticDir, dataDir, ranked, update }: AppOptions) {
       return;
     }
     if (req.method === 'DELETE') {
-      json(res, profiles.delete(id) ? 200 : 404, {});
+      const gone = profiles.delete(id);
+      if (gone) link?.changed();
+      json(res, gone ? 200 : 404, {});
       return;
     }
     readJson(req, res, (data) => {
       const r = profiles.put(id, data);
+      if (r.status === 200) link?.changed();
       json(res, r.status, r.status === 200 ? r.profile : { error: 'rejected' });
     });
   }
@@ -168,6 +176,21 @@ export function createApp({ staticDir, dataDir, ranked, update }: AppOptions) {
     readJson(req, res, (data) => {
       const { status, body } = updater.ask((data as { password?: unknown } | null)?.password);
       json(res, status, body);
+    });
+  }
+
+  /** GET /api/spidi: extras and badges of the Spidi Hub – POST /api/spidi/look { profile, slot, item } */
+  function spidiApi(req: IncomingMessage, res: ServerResponse, look: boolean) {
+    if (req.method !== (look ? 'POST' : 'GET')) return json(res, 405, { error: 'method not allowed' });
+    const state = (): SpidiState => (link && !fromApp(req.headers['user-agent']) ? link.state() : { on: false });
+    if (!look) return json(res, 200, state());
+    if (!sameOrigin(req)) return json(res, 403, { error: 'Fremde Herkunft' });
+    readJson(req, res, (data) => {
+      const { profile, slot, item } = (data ?? {}) as Record<string, unknown>;
+      if (!link || !state().on) return json(res, 404, { error: 'Nicht gefunden' });
+      if (typeof profile !== 'string' || typeof slot !== 'string' || (typeof item !== 'string' && item !== null)) return json(res, 400, { error: 'Ungültige Auswahl' });
+      if (!link.choose(profile, slot, item)) return json(res, 403, { error: 'Dieses Extra ist noch nicht verdient' });
+      json(res, 200, state());
     });
   }
 
@@ -258,6 +281,10 @@ export function createApp({ staticDir, dataDir, ranked, update }: AppOptions) {
       updateApi(req, res);
       return;
     }
+    if (pathname === '/api/spidi' || pathname === '/api/spidi/look') {
+      spidiApi(req, res, pathname !== '/api/spidi');
+      return;
+    }
     if (url.pathname === '/health') {
       res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
       return;
@@ -265,5 +292,7 @@ export function createApp({ staticDir, dataDir, ranked, update }: AppOptions) {
     serveStatic(req, res, pathname);
   });
 
-  return { server, leaderboard, profiles };
+  /** Connects the Spidi Hub (Docker only, see index.ts). */
+  const connect = (l: Link) => void (link = l);
+  return { server, leaderboard, profiles, connect };
 }

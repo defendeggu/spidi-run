@@ -99,3 +99,9 @@ export function starsNeeded(levelId: string): number {
 
 /** Once played, a level stays open (progress from before the unlocking existed). */
 export const isOpen = (levelId: string, stars: Profile['stars']) => !!stars[levelId]?.length || countStars(stars) >= starsNeeded(levelId);
+
+/** What the Spidi Hub gets to know about a profile: the state, never a difference, and it only grows. */
+export const hubFacts = ({ stars }: Pick<Profile, 'stars'>): Record<string, number> => {
+  const done = WORLDS.flatMap((w) => w.levels).filter((l) => stars[l.id]?.length);
+  return { stars: countStars(stars), levels: done.length, bosses: done.filter((l) => stars[l.id].includes('boss')).length };
+};

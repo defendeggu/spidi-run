@@ -84,6 +84,9 @@ button.big:hover { transform: translateX(6px); }
 button.figure-pick small { display: block; font-size: 0.6em; opacity: 0.8; }
 button.figure-pick.sel { border-color: var(--gold); background: linear-gradient(#4b5fc0, #26348a); }
 button.secondary { border-left-color: #8a94c4; }
+.extras { width: 300px; }
+.extras h3 { margin: 4px 0 6px; font-size: 15px; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+.notice.news { max-width: 420px; background: rgba(20, 24, 60, 0.85); font-size: 14px; }
 .menu.main .hint { color: #fff; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
 /* small laptops and phones held sideways */
 @media (max-height: 760px) {

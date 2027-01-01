@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { coinPositions, levelById, levelSurfaces, LEVELS, Sim, type LevelDef, type Vec3 } from '@spidi/shared';
+import { coinPositions, levelById, levelSurfaces, LEVELS, Sim, type Extras, type LevelDef, type Vec3 } from '@spidi/shared';
 import { EntityView } from '../render/entities';
 import { LevelView } from '../render/levelView';
 import { HubView } from '../render/hub';
@@ -34,22 +34,25 @@ export class Backdrop {
 
   /** colour of the profile */
   private color?: string;
+  private extras: Extras = {};
 
   constructor(private figure: string) {}
 
   /** Puts another figure on the meadow behind the menu. */
-  setFigure(id: string, color?: string) {
-    if (this.spidi && id === this.figure && color === this.color) return;
-    if (this.spidi && id !== this.figure) this.chosen = 0;
+  setFigure(id: string, color?: string, extras: Extras = {}) {
+    const dressed = JSON.stringify(extras) !== JSON.stringify(this.extras);
+    if (this.spidi && id === this.figure && color === this.color && !dressed) return;
+    if (this.spidi && (id !== this.figure || dressed)) this.chosen = 0;
     this.figure = id;
     this.color = color;
+    this.extras = extras;
     // nobody stands in the picture of ?view=
     if (!this.view || this.focus || viewLevel()) return;
     if (this.spidi) {
       this.view.scene.remove(this.spidi.group);
       this.spidi.dispose();
     }
-    this.spidi = figureById(id).make(0, color);
+    this.spidi = figureById(id).make(0, color, extras);
     this.view.scene.add(this.spidi.group);
   }
 
@@ -68,7 +71,7 @@ export class Backdrop {
         this.view.scene.add(this.hub.group);
       }
       if (!viewed) {
-        this.setFigure(this.figure, this.color);
+        this.setFigure(this.figure, this.color, this.extras);
       } else {
         document.getElementById('ui')!.style.display = 'none';
         this.focus = viewTarget(level);

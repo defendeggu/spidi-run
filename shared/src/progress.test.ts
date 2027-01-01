@@ -5,7 +5,7 @@ import { WORLDS } from './levels/index';
 import { reachLevel } from './levels/reach';
 import { initPhysics } from './physics/world';
 import { makeInput } from './player/input';
-import { countStars, isOpen, mergeProfiles, PROFILE_COLORS, sanitizeProfile, starsNeeded, type Profile } from './progress';
+import { countStars, hubFacts, isOpen, mergeProfiles, PROFILE_COLORS, sanitizeProfile, starsNeeded, type Profile } from './progress';
 import { GEV, Sim } from './sim/sim';
 
 beforeAll(() => initPhysics());
@@ -39,6 +39,11 @@ describe('profiles', () => {
 
   it('counts only stars that exist', () => {
     expect(countStars({ 'w1-l1': ['goal', 'coins', 'boss'], 'w1-boss': ['boss', 'goal'], 'w9-l9': ['goal'] })).toBe(3);
+  });
+
+  it('tells the hub only what this version knows', () => {
+    expect(hubFacts({ stars: { 'w1-l1': ['goal', 'coins'], 'w1-boss': ['boss', 'goal'], 'w9-l9': ['goal', 'boss'] } })).toEqual({ stars: 3, levels: 2, bosses: 1 });
+    expect(hubFacts({ stars: {} })).toEqual({ stars: 0, levels: 0, bosses: 0 });
   });
 });
 

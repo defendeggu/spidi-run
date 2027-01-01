@@ -5,6 +5,7 @@ import { usableDevices, type Device } from '../input/devices';
 import { input, padPlaces } from '../input/input';
 import { isTouchDevice, TouchControls } from '../input/touch';
 import { Backdrop } from './backdrop';
+import { newExtras, refreshExtras, wornExtras } from './extras';
 import { html, setHtml, type SafeHtml } from './html';
 import { MenuNav } from './menuNav';
 import { bindSound, showControls, showCoop, showCredits, showFigures, showLeaderboard, showMain, showProfiles, showResults, showWorld, soundToggle } from './menus';
@@ -41,6 +42,8 @@ export class App {
   /** devices of the two players (empty = nobody has chosen yet) */
   devices: Device[] = [];
   screen = '';
+  /** new extras and badges from the other Spidi games, shown in the main menu until it is left */
+  news: string[] = [];
   /** world shown in the level list */
   world = 0;
 
@@ -68,7 +71,22 @@ export class App {
   savePrefs() {
     savePrefs(this.prefs);
     this.profiles.settings({ figure: this.prefs.figure, assist: this.prefs.assist });
-    this.backdrop.setFigure(this.prefs.figure, this.profiles.active?.color);
+    this.dress();
+  }
+
+  /** Puts the chosen figure of the active profile on the meadow. */
+  private dress() {
+    const p = this.profiles.active;
+    this.backdrop.setFigure(this.prefs.figure, p?.color, wornExtras(p?.id));
+  }
+
+  /** Extras and badges from the server, in the background; without a hub nothing ever changes. */
+  private async catchUp() {
+    if (!(await refreshExtras())) return;
+    this.dress();
+    if (this.screen === 'main') this.showMain(false);
+    else if (this.screen === 'profiles') this.refreshProfiles();
+    else if (this.screen === 'figures') this.showFigures();
   }
 
   /** Figure, assist mode and name of the active profile become the settings of player 1. */
@@ -78,7 +96,7 @@ export class App {
       Object.assign(this.prefs, { figure: p.figure, assist: p.assist });
       savePrefs(this.prefs);
     }
-    this.backdrop.setFigure(this.prefs.figure, p?.color);
+    this.dress();
   }
 
   selectProfile(id: string) {
@@ -94,6 +112,7 @@ export class App {
 
   setScreen(name: string, content: SafeHtml) {
     this.screen = name;
+    if (name !== 'main') this.news = [];
     this.ui.className = '';
     setHtml(this.ui, content);
     this.nav.focusFirst();
@@ -108,7 +127,11 @@ export class App {
 
   // ---------------------------------------------------------------- screens
 
-  showMain() { showMain(this); }
+  showMain(ask = true) {
+    this.news.push(...newExtras(this.profiles.list()));
+    showMain(this);
+    if (ask) void this.catchUp();
+  }
   showControls() { showControls(this); }
   showCredits() { showCredits(this); }
   showCoop() { showCoop(this); }
@@ -144,7 +167,7 @@ export class App {
     const devices = usableDevices(this.devices, padPlaces().length);
     const players: PlayerSetup[] = (this.coop ? [0, 1] : [0]).map((i) => ({
       figure: this.prefs[FIGURE_KEY[i]], assist: this.prefs[ASSIST_KEY[i]], device: this.coop ? devices[i] : undefined,
-      color: i === 0 ? this.profiles.active?.color : undefined,
+      color: i === 0 ? this.profiles.active?.color : undefined, extras: i === 0 ? wornExtras(this.profiles.active?.id) : undefined,
     }));
     const game = new Game(this.hudLayer, { level, debug: this.debug, mode, before, stars, players });
     this.game = game;

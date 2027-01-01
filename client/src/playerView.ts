@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { angleDiff, EV, makeInput, makeSteerInput, stickToWorld, ticks, type LevelDef, type PlayerInput, type PlayerState, type Sim, type StarId, type Vec3 } from '@spidi/shared';
+import { angleDiff, EV, makeInput, makeSteerInput, stickToWorld, ticks, type LevelDef, type PlayerInput, type PlayerState, type Extras, type Sim, type StarId, type Vec3 } from '@spidi/shared';
 import { audio } from './audio/audio';
 import { FollowCamera, type FollowTarget } from './camera/followCamera';
 import type { Controls } from './input/input';
@@ -30,6 +30,8 @@ export interface PlayerViewOptions {
   figure: string;
   /** colour of the profile */
   color?: string;
+  /** what Spidi wears from the other Spidi games */
+  extras?: Extras;
   /** Burghof: all collected stars */
   total?: number;
   hint: string;
@@ -65,7 +67,7 @@ export class PlayerView {
     private opts: PlayerViewOptions,
   ) {
     const p = sim.players[index];
-    this.figure = figureById(opts.figure).make(index, opts.color);
+    this.figure = figureById(opts.figure).make(index, opts.color, opts.extras);
     this.prev = snap(p);
     this.pos = { ...p.pos };
     this.yaw = p.yaw;

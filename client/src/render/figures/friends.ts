@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import type { Extras } from '@spidi/shared';
 import { noise3, tint } from '../geometry';
 import type { Owned } from './motion';
+import { islandSkin, strawHat } from './spidiExtras';
 import type { ToonRig, ToonStyle } from './toon';
 
 type At = [number, number, number];
@@ -35,12 +37,12 @@ function eyes(k: ReturnType<typeof kit>, head: THREE.Object3D, r: number, [x, y,
   }
 }
 
-/** Spidi: a red ball with an antenna, the same in all Spidi games. */
-export const BALL: ToonStyle = {
+/** Spidi: a red ball with an antenna, the same in all Spidi games; extras from the other games only change the looks. */
+export const spidi = (extras: Extras = {}): ToonStyle => ({
   neck: [0, 0.6, 0], shoulder: [0.4, 0.66, 0], hip: [0.17, 0.26, 0], arm: 0.2, armOut: 0.45, stride: 0.95, cycle: 2.1,
   build({ body, head, arms, legs, loose }, o) {
     const k = kit(o);
-    const skin = k.mat('#e8433a', 0.35), belly = k.mat('#ffe9d2', 0.5), dark = k.mat('#3a2a22', 0.45), gold = k.mat('#ffc62e', 0.25, { metalness: 0.6, emissive: '#7a4a00', emissiveIntensity: 0.4 });
+    const red = k.mat('#e8433a', 0.35), skin = extras.skin === 'muster-insel' ? islandSkin(o) : red, belly = k.mat('#ffe9d2', 0.5), dark = k.mat('#3a2a22', 0.45), gold = k.mat('#ffc62e', 0.25, { metalness: 0.6, emissive: '#7a4a00', emissiveIntensity: 0.4 });
     k.ball(body, skin, [0.42, 0.45, 0.4], [0, 0.57, 0]);
     k.ball(body, belly, [0.23, 0.18, 0.15], [0, 0.38, -0.26]);
     eyes(k, head, 0.115, [0.15, 0.12, -0.33]);
@@ -51,10 +53,12 @@ export const BALL: ToonStyle = {
     k.ball(stalk, gold, [0.058, 0.058, 0.058], [0, 0.22, 0]);
     head.add(stalk);
     loose.push(stalk);
-    for (const a of arms) k.ball(a, skin, [0.1, 0.1, 0.1], [0, -0.2, 0]);
+    if (extras.hat === 'hut-stroh') head.add(strawHat(o));
+    for (const a of arms) k.ball(a, red, [0.1, 0.1, 0.1], [0, -0.2, 0]);
     for (const l of legs) k.ball(l, dark, [0.125, 0.09, 0.175], [0, -0.17, -0.03]);
   },
-};
+});
+export const BALL = spidi();
 
 /** Murmeli: a marmot with chubby cheeks, front teeth and a red scarf. */
 export const MARMOT: ToonStyle = {
