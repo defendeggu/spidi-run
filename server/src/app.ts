@@ -5,6 +5,8 @@ import { pipeline } from 'node:stream';
 import { createGzip } from 'node:zlib';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { RankedCatalogue } from '@spidi/shared';
+import { version } from '../package.json';
+import { ServerUpdater, type UpdateOptions } from './kit/updateServer';
 import { fromLan } from './lan';
 import { Leaderboard } from './leaderboard';
 import { Profiles } from './profiles';
@@ -31,7 +33,7 @@ const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'same-origin',
   'content-security-policy':
-    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; media-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss: https://api.github.com; media-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
 };
 
 /** POSTs to the leaderboard per IP and minute. */
@@ -46,13 +48,16 @@ export interface AppOptions {
   dataDir: string;
   /** ranked levels (tests use their own) */
   ranked?: RankedCatalogue;
+  /** update from the credits (Docker only) */
+  update?: UpdateOptions;
 }
 
 /**
  * HTTP server (static client, leaderboard and profile API); not yet listening. The WebSocket lobby of Spidi Race
  * joins in milestone M6 (network).
  */
-export function createApp({ staticDir, dataDir, ranked }: AppOptions) {
+export function createApp({ staticDir, dataDir, ranked, update }: AppOptions) {
+  const updater = new ServerUpdater(dataDir, version, update);
   const leaderboard = new Leaderboard(join(dataDir, 'leaderboard.json'), ranked);
   const profiles = new Profiles(join(dataDir, 'profiles.json'));
   const posts = new Map<string, { count: number; reset: number }>();
@@ -144,6 +149,28 @@ export function createApp({ staticDir, dataDir, ranked }: AppOptions) {
     });
   }
 
+  /** false for requests from a page of another server */
+  function sameOrigin(req: IncomingMessage) {
+    const origin = req.headers.origin;
+    if (!origin) return true;
+    try {
+      return new URL(origin).host === req.headers.host;
+    } catch {
+      return false;
+    }
+  }
+
+  /** GET /api/update – POST /api/update { password }: start the update (Docker only) */
+  function updateApi(req: IncomingMessage, res: ServerResponse) {
+    if (req.method === 'GET') return json(res, 200, updater.info());
+    if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' });
+    if (!sameOrigin(req)) return json(res, 403, { error: 'Fremde Herkunft' });
+    readJson(req, res, (data) => {
+      const { status, body } = updater.ask((data as { password?: unknown } | null)?.password);
+      json(res, status, body);
+    });
+  }
+
   function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
     let file = normalize(join(staticDir, pathname));
     // the resolved file must stay inside the static folder (no sibling folders with the same prefix)
@@ -225,6 +252,10 @@ export function createApp({ staticDir, dataDir, ranked }: AppOptions) {
     }
     if (pathname === '/api/profiles' || pathname.startsWith('/api/profiles/')) {
       profilesApi(req, res, pathname.slice('/api/profiles/'.length));
+      return;
+    }
+    if (pathname === '/api/update') {
+      updateApi(req, res);
       return;
     }
     if (url.pathname === '/health') {

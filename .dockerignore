@@ -6,3 +6,6 @@ data/leaderboard.json*
 data/profiles.json*
 desktop
 android
+update
+.env
+.env.*

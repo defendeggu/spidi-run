@@ -78,6 +78,21 @@ docker compose up -d --build
 **Nur im Heimnetz:** Der Server antwortet nur Geräten mit privater Adresse und IPv6-Geräten im gleichen Netz. Besucher aus dem
 Internet bekommen eine Absage (403), auch über einen Reverse-Proxy, der ihre Adresse in `X-Forwarded-For` mitgibt.
 
+**Update aus den Credits** (Linux mit systemd, in allen Spidi-Spielen gleich): Der Container darf sich nicht selbst ersetzen und bekommt
+keinen Zugriff auf Docker. Das macht ein kleiner Helfer auf dem Host, einmal einrichten:
+
+```bash
+scripts/update-docker.sh install   # legt Port und Passwort in .env ab und richtet einen Dienst des Benutzers ein
+docker compose up -d --build       # der Server lernt das Passwort (UPDATE_PASSWORD in .env)
+```
+
+Danach fragt **Nach Update suchen** nach dem Passwort. Der Helfer holt das neueste Release von GitHub, baut es
+samt Tests in einem eigenen Ordner und startet den Server neu.
+Startet die neue Version nicht, läuft die alte weiter. Nach zehn falschen Passwörtern ist der Knopf eine Viertelstunde gesperrt.
+Ohne Passwort oder ohne Helfer zeigt er nur, ob es eine neue Version gibt. `scripts/update-docker.sh run` aktualisiert von der
+Kommandozeile, `… uninstall` entfernt den Helfer. Das Passwort geht im Heimnetz unverschlüsselt über die Leitung, nimm also keines,
+das du auch anderswo brauchst. Der Arbeitsordner selbst bleibt auf seinem Stand; vor einem Build von Hand `git pull`.
+
 Entwicklung (Node 22):
 
 ```bash
@@ -101,7 +116,8 @@ Spiel und Server laufen in einem eigenen Fenster, ohne Docker und ohne Browser.
 - Rangliste, Profile und Einstellungen liegen unter `%APPDATA%\Spidi Run` und bleiben bei Updates und beim Deinstallieren erhalten.
 - Andere Geräte im Heimnetz können `http://<IP-dieses-Rechners>:8091` im Browser öffnen, wenn die Windows-Firewall private
   Netzwerke zulässt. Ist der Port belegt, nimmt die App den nächsten freien.
-- Update: die neue Setup-Datei einfach darüber installieren.
+- Update: im Hauptmenü unter **Credits → Nach Update suchen**. Die App lädt den Installer von GitHub, prüft die Prüfsumme, installiert und
+  startet neu. Von selbst sucht sie nichts. Bis 0.9.0 gibt es den Knopf noch nicht: dort die neue Setup-Datei einmal darüber installieren.
 
 ## Android-App
 
@@ -113,7 +129,7 @@ Für Handys und Tablets ab Android 7. Das ganze Spiel steckt in der App und läu
 - Profile, Sterne und Bestzeiten bleiben auf dem Gerät. Die gemeinsame Rangliste und der Abgleich mit anderen Geräten
   brauchen einen Server und fehlen in der App noch.
 - Die Zurück-Taste wirkt wie `Esc`: Pause, ein Menü zurück; im Hauptmenü zweimal drücken beendet das Spiel.
-- Update: die neue APK darüber installieren. Beim Deinstallieren geht der Spielstand verloren.
+- Update: Credits → Nach Update suchen. Die neue APK öffnet sich im Browser und wird darüber installiert (bis 0.9.0 von Hand). Beim Deinstallieren geht der Spielstand verloren.
 - Bleibt der Bildschirm leer, ist «Android System WebView» zu alt (ab Version 111): im Play Store aktualisieren.
 
 ## Steuerung

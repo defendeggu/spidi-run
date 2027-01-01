@@ -1,7 +1,9 @@
-import { app, BrowserWindow, dialog, Menu, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, session, shell } from 'electron';
 import { join } from 'node:path';
 import { DEFAULT_PORT } from '@spidi/shared';
 import { createApp } from '../../server/src/app';
+import { createUpdater } from './kit/updater';
+import { releaseRules } from './kit/updateRules';
 import { listen } from './listen';
 
 /**
@@ -25,7 +27,7 @@ function createWindow(origin: string) {
     title: 'Spidi Run',
     backgroundColor: '#16243a',
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+    webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   const page = win.webContents;
   void win.loadURL(origin);
@@ -57,6 +59,17 @@ async function start() {
     profiles.flushSync();
   });
   const port = await listen(server, DEFAULT_PORT);
+  const update = createUpdater({
+    rules: releaseRules('spidi-run', 'Spidi-Run'),
+    installed: app.getVersion(),
+    possible: app.isPackaged && process.platform === 'win32',
+    dir: join(app.getPath('userData'), 'update'),
+    get: (url, init) => net.fetch(url, init),
+    quit: () => app.quit(),
+  });
+  ipcMain.handle('spidi:update', (e) => update((share) => {
+    if (!e.sender.isDestroyed()) e.sender.send('spidi:update-progress', share);
+  }));
   // stable origin (127.0.0.1), so settings in the browser storage survive a new IP address
   createWindow(`http://127.0.0.1:${port}`);
 }

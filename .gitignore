@@ -38,3 +38,7 @@ coverage/
 # Konzept und offene Aufgaben: nur lokal
 docs/KONZEPT.md
 docs/OFFENE-PUNKTE.md
+
+# Stand des Updates (schreibt scripts/update-docker.sh)
+update/*
+!update/.gitkeep

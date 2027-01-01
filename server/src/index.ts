@@ -2,11 +2,13 @@ import { networkInterfaces } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DEFAULT_PORT } from '@spidi/shared';
 import { createApp } from './app';
+import { updateOptions } from './kit/updateServer';
 
 const PORT = Number(process.env.PORT) || DEFAULT_PORT;
 const { server, leaderboard, profiles } = createApp({
   staticDir: resolve(process.env.STATIC_DIR ?? join(process.cwd(), 'client/dist')),
   dataDir: resolve(process.env.DATA_DIR ?? join(process.cwd(), 'data')),
+  update: updateOptions(process.env),
 });
 
 // pending changes must not get lost when the container stops
