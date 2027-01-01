@@ -83,8 +83,20 @@ try {
   await until('Hauptmenü aus der App', `${menu} && location.host === 'appassets.androidplatform.net'`, 120);
   console.log(await evaluate(`navigator.userAgent + ' | ' + innerWidth + 'x' + innerHeight + ' | ' + document.querySelector('.version').textContent`));
   shot('menu');
-  // few pictures per second: drawing without a graphics card keeps the whole machine busy, until Android calls the app dead
-  await evaluate('window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 200); window.cancelAnimationFrame = (id) => clearTimeout(id); true');
+  // a pause after every picture: drawing without a graphics card keeps the whole machine busy, until Android calls the app dead
+  await until('Zeichnen gebremst', `(() => {
+    let id = 0, queue = new Map();
+    window.requestAnimationFrame = (f) => (queue.set(++id, f), id);
+    window.cancelAnimationFrame = (i) => queue.delete(i);
+    const tick = () => {
+      const now = queue;
+      queue = new Map();
+      for (const f of now.values()) f(performance.now());
+      setTimeout(tick, 700);
+    };
+    tick();
+    return true;
+  })()`);
 
   await click('[data-a="figures"]');
   await until('Figurenwahl', `!!document.querySelector('.menu.figures')`);

@@ -38,6 +38,13 @@ describe.each(Object.entries({ BALL, ...DRESSED, MARMOT, ROBOT, SNOWMAN, COW }))
     expect(b.max.y).toBeLessThan(PLAYER_HEIGHT * 1.15);
   });
 
+  it('keeps its body when the first picture comes late and the clock seems to run backwards', () => {
+    const f = new ToonFigure(style);
+    for (const dt of [-60, ...Array.from({ length: 30 }, () => 1 / 60)]) f.update(dt, { x: 0, y: 0, z: 0 }, 0, base);
+    expect(bounds(f).max.y).toBeGreaterThan(PLAYER_HEIGHT * 0.9);
+    expect(bounds(f).max.y).toBeLessThan(PLAYER_HEIGHT * 1.15);
+  });
+
   it('stays finite and in one piece in every mode', () => {
     const f = new ToonFigure(style);
     for (const [mode, more] of MODES)
