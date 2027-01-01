@@ -82,18 +82,18 @@ try {
   await until('Hauptmenü aus der App', `${menu} && location.host === 'appassets.androidplatform.net'`, 120);
   console.log(await evaluate(`navigator.userAgent + ' | ' + innerWidth + 'x' + innerHeight + ' | ' + document.querySelector('.version').textContent`));
   shot('menu');
-  // a pause after every picture: drawing without a graphics card keeps the whole machine busy, until Android calls the app dead
-  await until('Zeichnen gebremst', `(() => {
+  // no pictures while the menus are checked, and pauses between them in the level: drawing without a graphics
+  // card keeps the whole machine busy, until Android calls the app dead
+  await until('Zeichnen angehalten', `(() => {
     let id = 0, queue = new Map();
     window.requestAnimationFrame = (f) => (queue.set(++id, f), id);
     window.cancelAnimationFrame = (i) => queue.delete(i);
-    const tick = () => {
+    window.drawOn = () => {
       const now = queue;
       queue = new Map();
       for (const f of now.values()) f(performance.now());
-      setTimeout(tick, 700);
+      setTimeout(window.drawOn, 1000);
     };
-    tick();
     return true;
   })()`);
 
@@ -112,6 +112,7 @@ try {
 
   await click('[data-a="timetrial"]');
   await click('[data-a="play"]');
+  await evaluate('drawOn(); true');
   await until('Level mit Bild', `!!document.querySelector('canvas') && !document.querySelector('.menu') && document.getElementById('hud').childElementCount > 0`, 180);
   await pause(8000);
   shot('level');

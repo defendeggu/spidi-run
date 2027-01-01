@@ -13,7 +13,7 @@ Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.
 - Auf langsamen Geräten fehlte Spidi im Hauptmenü der Körper, zu sehen waren nur die Füsse.
 
 ### Intern
-- Android-Probelauf: Nach dem ersten Bild macht die App zwischen zwei Bildern eine Pause. Das Abbild kommt neu ohne Google-Dienste, und ein abgebrochener Download wird wiederholt. Ohne Grafikkarte war der Emulator sonst so ausgelastet, dass Android die App für abgestürzt hielt.
+- Android-Probelauf: Während der Menüprüfung zeichnet die App nicht, im Level mit Pausen. Das Abbild kommt neu ohne Google-Dienste, und ein abgebrochener Download wird wiederholt. Ohne Grafikkarte war der Emulator sonst so ausgelastet, dass Android die App für abgestürzt hielt.
 
 ## [0.11.0] – 2027-01-01 · Verbindung zum Spidi Hub
 
