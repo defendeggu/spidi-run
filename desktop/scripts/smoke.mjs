@@ -88,8 +88,9 @@ try {
     health: await fetch('/health').then((r) => r.text()),
     board: (await fetch('/api/leaderboard')).status,
     profiles: (await fetch('/api/profiles')).status,
+    update: typeof window.spidiDesktop?.update,
     node: typeof require,
-  }))()`, (s) => s?.menu && s.health === 'ok' && s.board === 200 && s.profiles === 200 && s.node === 'undefined', START_S);
+  }))()`, (s) => s?.menu && s.health === 'ok' && s.board === 200 && s.profiles === 200 && s.update === 'function' && s.node === 'undefined', START_S);
   await evaluate(`document.querySelector('[data-a="timetrial"]').click()`);
   await evaluate(`document.querySelector('[data-a="play"]').click()`);
   await until('Level läuft', `!!document.querySelector('canvas') && !document.querySelector('.menu') && document.getElementById('hud').childElementCount > 0`, (v) => v === true, LEVEL_S);

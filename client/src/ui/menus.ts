@@ -9,6 +9,7 @@ import type { App } from './app';
 import { html, type SafeHtml } from './html';
 import { levelStars } from './hud';
 import { ASSIST_KEY, FIGURE_KEY, VOLUMES, type GraphicsLevel } from './prefs';
+import { bindUpdate } from './update';
 
 const GRAPHICS: { id: GraphicsLevel; label: string }[] = [
   { id: 'auto', label: 'Auto' },
@@ -450,6 +451,7 @@ export function showCredits(app: App) {
         Created by <b>Adrian S.</b> and <b>Anthropic Claude</b> – Schwesterprojekt von ${link('https://github.com/defendeggu/spidi-race', 'Spidi Race')}<br />
         Code unter MIT-Lizenz
       </p>
+      <div id="update"></div>
       <ul class="credits">
         <li>Physik: ${link('https://rapier.rs', 'Rapier')} (Apache 2.0) · 3D: ${link('https://threejs.org', 'Three.js')} (MIT)</li>
         <li>Grafik: Landschaft, Pflanzen, Texturen, Figuren und Gegner entstehen prozedural im Browser. Der Skirennfahrer im Käse-Dress kommt aus dem Schwesterprojekt <b>Spidi Ski</b>. Häuser und Passanten der Stadt kommen aus <b>Spidi Race</b>.</li>
@@ -458,6 +460,7 @@ export function showCredits(app: App) {
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);
   app.bind({ back: () => app.showMain() });
+  bindUpdate(document.getElementById('update')!);
 }
 
 export function showLeaderboard(app: App) {

@@ -87,6 +87,10 @@ try {
   await until('Rangliste nennt den Grund', `document.querySelector('.menu .notice')?.textContent.includes('Android-App')`);
   back();
   await until('wieder im Hauptmenü', menu);
+  await click('[data-a="credits"]');
+  await until('Credits mit Update-Knopf', `!!document.querySelector('#update button')`);
+  back();
+  await until('und zurück', menu);
 
   await click('[data-a="timetrial"]');
   await click('[data-a="play"]');

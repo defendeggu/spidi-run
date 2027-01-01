@@ -7,9 +7,16 @@ services:
     ports:
       # nur IPv4: über IPv6 sähe der Server statt des Besuchers die Adresse von Docker, die Sperre fürs Internet griffe nicht
       - "0.0.0.0:${SPIDI_RUN_PORT:-8091}:8091"
+    environment:
+      # Update-Knopf in den Credits: Passwort (mind. 8 Zeichen, leer: ausgeschaltet).
+      # Braucht den Helfer auf dem Host: scripts/update-docker.sh install
+      UPDATE_PASSWORD: ${UPDATE_PASSWORD:-}
+      UPDATE_DIR: /app/update
     volumes:
       # permanente Daten: data/leaderboard.json und data/profiles.json (git-ignoriert)
       - ./data:/app/data
+      # Stand des Updates, schreibt nur der Helfer auf dem Host
+      - ./update:/app/update:ro
     # Härtung: nur ./data ist beschreibbar, keine Linux-Capabilities, keine Rechteausweitung
     read_only: true
     tmpfs:
