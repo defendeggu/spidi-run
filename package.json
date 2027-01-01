@@ -1,6 +1,6 @@
 {
   "name": "spidi-run",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "description": "3D-Jump-'n'-Run im Browser – Schwesterprojekt von Spidi Race",
   "engines": {

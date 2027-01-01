@@ -76,12 +76,15 @@ try {
   adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
   // half the resolution, same layout: the build machine draws in software, and a system that is too slow
   // shows a dialog that takes the Back key
+  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
   adb('shell', 'wm', 'size', '540x1200');
   adb('shell', 'wm', 'density', '210');
   start();
   await until('Hauptmenü aus der App', `${menu} && location.host === 'appassets.androidplatform.net'`, 120);
   console.log(await evaluate(`navigator.userAgent + ' | ' + innerWidth + 'x' + innerHeight + ' | ' + document.querySelector('.version').textContent`));
   shot('menu');
+  // few pictures per second: drawing without a graphics card keeps the whole machine busy, until Android calls the app dead
+  await evaluate('window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 200); window.cancelAnimationFrame = (id) => clearTimeout(id); true');
 
   await click('[data-a="figures"]');
   await until('Figurenwahl', `!!document.querySelector('.menu.figures')`);

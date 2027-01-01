@@ -9,6 +9,7 @@ export interface Extra {
 export const EXTRAS: Readonly<Record<string, Extra>> = {
   'muster-insel': { slot: 'skin', name: 'Inselmuster' },
   'hut-stroh': { slot: 'hat', name: 'Strohhut' },
+  'helm-rennfahrer': { slot: 'hat', name: 'Rennfahrerhelm' },
 };
 /** chosen extra per slot */
 export type Extras = Partial<Record<Extra['slot'], string>>;

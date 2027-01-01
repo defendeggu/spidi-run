@@ -4,6 +4,14 @@ Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.
 
 ## [Unreleased]
 
+## [0.12.0] – 2027-01-01 · Rennfahrerhelm
+
+### Neu
+- **Rennfahrerhelm für Spidi** aus Spidi Race, blau mit Zielflaggen-Streifen: für zehn Parkfelder in der Übungsstadt. Anziehen unter *Figur*, nur mit Docker und verbundenem Spidi Hub.
+
+### Intern
+- Android-Probelauf: Nach dem ersten Bild zeichnet die App nur noch fünfmal pro Sekunde. Ohne Grafikkarte war der Emulator sonst so ausgelastet, dass Android die App für abgestürzt hielt.
+
 ## [0.11.0] – 2027-01-01 · Verbindung zum Spidi Hub
 
 ### Neu
