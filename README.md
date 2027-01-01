@@ -93,6 +93,9 @@ Ohne Passwort oder ohne Helfer zeigt er nur, ob es eine neue Version gibt. `scri
 Kommandozeile, `… uninstall` entfernt den Helfer. Das Passwort geht im Heimnetz unverschlüsselt über die Leitung, nimm also keines,
 das du auch anderswo brauchst. Der Arbeitsordner selbst bleibt auf seinem Stand; vor einem Build von Hand `git pull`.
 
+**Spidi Hub (freiwillig):** Mit `SPIDI_HUB_URL` und `SPIDI_HUB_KEY` in der `.env` meldet der Server die Sterne an den Spidi Hub und holt Extras für
+Spidi aus den anderen Spidi-Spielen. Leer (Standard) läuft das Spiel für sich allein.
+
 Entwicklung (Node 22):
 
 ```bash

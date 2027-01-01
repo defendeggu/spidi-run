@@ -25,3 +25,4 @@ export * from './leaderboard';
 export * from './levels/hub';
 export * from './levels/portal';
 export * from './progress';
+export * from './extras';

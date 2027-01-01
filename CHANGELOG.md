@@ -4,6 +4,13 @@ Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.
 
 ## [Unreleased]
 
+## [0.11.0] – 2027-01-01 · Verbindung zum Spidi Hub
+
+### Neu
+- **Verbindung zum Spidi Hub**, freiwillig und nur mit Docker (`SPIDI_HUB_URL` und `SPIDI_HUB_KEY`): Der Server meldet Sterne, geschaffte Levels und besiegte Bosse. Ohne Hub ändert sich nichts.
+- **Extras für Spidi** aus Spidi Islands: ein **Inselmuster** in Türkis und Sand für 15 Sterne und ein **Strohhut** für zwei geschaffte Inselwelten. Anziehen unter *Figur*. Sie ändern nur das Aussehen.
+- **Spidi-Badges** über alle Spiele stehen im Profil, der Lieblings-Badge neben dem Namen.
+
 ## [0.10.0] – 2027-01-01 · Spidi ist die rote Kugel
 
 ### Neu

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { PLAYER_HEIGHT, type PlayerMode } from '@spidi/shared';
-import { BALL, COW, MARMOT, ROBOT, SNOWMAN } from './friends';
+import { EXTRAS, PLAYER_HEIGHT, type PlayerMode } from '@spidi/shared';
+import { BALL, COW, MARMOT, ROBOT, SNOWMAN, spidi } from './friends';
 import { figureById, FIGURES } from './index';
 import type { SpidiPose } from './motion';
 import { ToonFigure } from './toon';
@@ -26,7 +26,9 @@ function bounds(f: ToonFigure) {
   return box;
 }
 
-describe.each(Object.entries({ BALL, MARMOT, ROBOT, SNOWMAN, COW }))('figure %s', (_, style) => {
+const DRESSED = spidi(Object.fromEntries(Object.entries(EXTRAS).map(([id, x]) => [x.slot, id])));
+
+describe.each(Object.entries({ BALL, DRESSED, MARMOT, ROBOT, SNOWMAN, COW }))('figure %s', (_, style) => {
   it('stands on the ground and is about as tall as the capsule', () => {
     const f = new ToonFigure(style);
     for (let i = 0; i < 60; i++) f.update(1 / 60, { x: 0, y: 0, z: 0 }, 0, base);
@@ -46,6 +48,25 @@ describe.each(Object.entries({ BALL, MARMOT, ROBOT, SNOWMAN, COW }))('figure %s'
         expect(Number.isFinite(s.length()), mode).toBe(true);
         expect(Math.max(s.x, s.y, s.z), mode).toBeLessThan(2.6);
       }
+  });
+});
+
+describe('extras for Spidi', () => {
+  const parts = (extras = {}) => {
+    const f = new ToonFigure(spidi(extras)), maps = new Set<unknown>();
+    let meshes = 0;
+    f.group.traverse((o) => {
+      if (!(o as THREE.Mesh).isMesh) return;
+      meshes++;
+      maps.add(((o as THREE.Mesh).material as THREE.MeshStandardMaterial).map);
+    });
+    return { meshes, patterns: [...maps].filter(Boolean).length };
+  };
+  it('each one is to be seen, an unknown one changes nothing', () => {
+    const plain = parts();
+    expect(plain.patterns).toBe(0);
+    for (const [id, x] of Object.entries(EXTRAS)) expect(parts({ [x.slot]: id }), id).not.toEqual(plain);
+    expect(parts({ hat: 'aus-der-zukunft' })).toEqual(plain);
   });
 });
 

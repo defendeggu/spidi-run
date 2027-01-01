@@ -6,6 +6,7 @@ import { audio } from '../audio/audio';
 import { dealPads, gamepads, padKindAt } from '../input/input';
 import { figureById, FIGURES } from '../render/figures';
 import type { App } from './app';
+import { badgeRow, extraButtons, shortNews, shownName, toggleExtra } from './extras';
 import { html, type SafeHtml } from './html';
 import { levelStars } from './hud';
 import { ASSIST_KEY, FIGURE_KEY, VOLUMES, type GraphicsLevel } from './prefs';
@@ -47,11 +48,12 @@ export function showMain(app: App) {
     <div class="menu main">
       <h1 class="logo">SPIDI<span>RUN</span></h1>
       <div class="tagline">Hüpfen, sammeln, entdecken</div>
+      ${app.news.length ? html`<div class="notice news">${shortNews(app.news)}</div>` : ''}
       <button class="big" data-a="adventure" autofocus>Abenteuer <small class="stars-total">★ ${countStars(app.profiles.progress.stars)}</small></button>
       <button class="big" data-a="coop">Zu zweit <small>geteilter Bildschirm</small></button>
       <button class="big" data-a="timetrial">Zeitjagd</button>
       <button class="big" data-a="board">Rangliste</button>
-      <button class="big secondary" data-a="profiles">Wer spielt? <small>${who ? html`${dot(who.color)}${who.name}` : 'Profil wählen'}</small></button>
+      <button class="big secondary" data-a="profiles">Wer spielt? <small>${who ? html`${dot(who.color)}${shownName(who)}` : 'Profil wählen'}</small></button>
       <button class="big secondary" data-a="figures">Figur <small>${figureById(app.prefs.figure).name}</small></button>
       <button class="big secondary" data-a="controls">Steuerung</button>
       <button class="big secondary" data-a="credits">Credits</button>
@@ -99,7 +101,7 @@ export function showProfiles(app: App, then: () => void, back: () => void) {
       ${profiles.online === false && !isAndroidApp() ? html`<div class="notice">Der Server ist nicht erreichbar. Alles wird auf diesem Gerät gespeichert und später abgeglichen.</div>` : ''}
       ${list.length ? html`<div class="profile-list">
         ${list.map((p) => html`<button class="big profile-pick ${p.id === active?.id ? 'sel' : ''}" style="border-left-color:${p.color}" data-a="pick" data-id="${p.id}" ${p.id === active?.id ? html`autofocus` : ''}>
-          <span class="name">${p.name}</span><span class="stars-total">★ ${countStars(p.stars)}</span><small>${figureById(p.figure).name}${p.assist ? ' · Hilfemodus' : ''}</small>
+          <span class="name">${shownName(p)}</span><span class="stars-total">★ ${countStars(p.stars)}</span><small>${figureById(p.figure).name}${p.assist ? ' · Hilfemodus' : ''}</small>
         </button>`)}
       </div>` : ''}
       <div class="row start">
@@ -135,6 +137,7 @@ function showProfileForm(app: App, profile: Profile | null, done: () => void, ba
       ${guest ? html`<p class="hint">Die ${guest} Sterne, die auf diesem Gerät schon gesammelt sind, kommen mit.</p>` : ''}
       <label class="field">Name <input class="name" type="text" maxlength="${NAME_MAX}" data-k="name" value="${profile?.name ?? `Spieler ${n}`}" autocomplete="off" /></label>
       <div class="field">Farbe <div class="toggle colors">${PROFILE_COLORS.map((c, i) => html`<button style="background:${c}" class="${c === color ? 'sel' : ''}" data-a="color" data-id="${c}" aria-label="Farbe ${i + 1}"></button>`)}</div></div>
+      ${profile ? badgeRow(profile.id) : ''}
       <div class="lb-info" data-k="info"></div>
       <button class="big" data-a="save" autofocus>${profile ? 'Speichern' : 'Los!'}</button>
       <div class="row"><button data-a="back">Zurück</button>${profile ? html`<button class="danger" data-a="delete">Profil löschen</button>` : ''}</div>
@@ -183,12 +186,13 @@ function confirmDelete(app: App, p: Profile, back: () => void) {
 }
 
 /** Choice of the figure; the meadow behind the menu shows it right away. */
-export function showFigures(app: App) {
-  const chosen = figureById(app.prefs.figure).id;
+export function showFigures(app: App, focus = '') {
+  const chosen = figureById(app.prefs.figure).id, who = app.profiles.active?.id;
   app.setScreen('figures', html`
     <div class="menu main figures">
       <h2>Wer läuft?</h2>
-      ${FIGURES.map((f) => html`<button class="big figure-pick ${f.id === chosen ? 'sel' : ''}" data-a="pick" data-id="${f.id}" ${f.id === chosen ? html`autofocus` : ''}>${f.name} <small>${f.about}</small></button>`)}
+      ${FIGURES.map((f) => html`<button class="big figure-pick ${f.id === chosen ? 'sel' : ''}" data-a="pick" data-id="${f.id}" ${f.id === chosen && !focus ? html`autofocus` : ''}>${f.name} <small>${f.about}</small></button>`)}
+      ${extraButtons(who, focus)}
       <p class="hint">Alle sind gleich schnell und springen gleich hoch.</p>
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);
@@ -197,6 +201,14 @@ export function showFigures(app: App) {
       app.prefs.figure = el.dataset.id!;
       app.savePrefs();
       showFigures(app);
+    },
+    extra: async (el) => {
+      const item = el.dataset.id!;
+      if (!who || !(await toggleExtra(who, item))) return;
+      // extras are for Spidi: whoever puts one on wants to see him
+      app.prefs.figure = FIGURES[0].id;
+      app.savePrefs();
+      if (app.screen === 'figures') showFigures(app, item);
     },
     back: () => app.showMain(),
   });
