@@ -1,7 +1,7 @@
 {
   "name": "spidi-run-desktop",
   "productName": "Spidi Run",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "Spidi Run als Windows-App (Electron): Spiel und Server in einem Fenster",
   "author": "Adrian S.",

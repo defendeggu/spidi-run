@@ -35,7 +35,7 @@ function eyes(k: ReturnType<typeof kit>, head: THREE.Object3D, r: number, [x, y,
   }
 }
 
-/** Kugel: Spidi as he looked in the first versions – round, with an antenna. */
+/** Spidi: a red ball with an antenna, the same in all Spidi games. */
 export const BALL: ToonStyle = {
   neck: [0, 0.6, 0], shoulder: [0.4, 0.66, 0], hip: [0.17, 0.26, 0], arm: 0.2, armOut: 0.45, stride: 0.95, cycle: 2.1,
   build({ body, head, arms, legs, loose }, o) {

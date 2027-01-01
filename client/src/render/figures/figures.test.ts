@@ -1,9 +1,13 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PLAYER_HEIGHT, type PlayerMode } from '@spidi/shared';
 import { BALL, COW, MARMOT, ROBOT, SNOWMAN } from './friends';
+import { figureById, FIGURES } from './index';
 import type { SpidiPose } from './motion';
 import { ToonFigure } from './toon';
+
+// the list of figures includes the skier, who asks the renderer for the graphics level: there is no browser here
+vi.mock('../../renderer', () => ({ lowGraphics: false }));
 
 const base: SpidiPose = { mode: 'idle', modeTicks: 0, speed: 0, vy: 0, grounded: true, chain: 0, events: 0, rollTicks: 30 };
 const MODES: [PlayerMode, Partial<SpidiPose>][] = [
@@ -42,5 +46,15 @@ describe.each(Object.entries({ BALL, MARMOT, ROBOT, SNOWMAN, COW }))('figure %s'
         expect(Number.isFinite(s.length()), mode).toBe(true);
         expect(Math.max(s.x, s.y, s.z), mode).toBeLessThan(2.6);
       }
+  });
+});
+
+describe('choice of figures', () => {
+  it('Spidi is the red ball and the figure for everybody without a choice', () => {
+    expect([FIGURES[0].id, FIGURES[0].name]).toEqual(['ball', 'Spidi']);
+    expect(figureById('gibt-es-nicht').id).toBe('ball');
+  });
+  it('still knows every id stored in old profiles', () => {
+    for (const id of ['skier', 'marmot', 'cow', 'robot', 'snowman', 'ball']) expect(figureById(id).id).toBe(id);
   });
 });

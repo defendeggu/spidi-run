@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { PLAYER_HEIGHT } from '@spidi/shared';
-import { lowGraphics } from '../renderer';
-import { swordAndShield } from './figures/items';
-import { Motion, Owned, PIVOT, type Figure, type SpidiPose } from './figures/motion';
-import { buildBody, type BodyGeometry } from './skier/body';
-import { cuffGeometry, footGeometry, headGeometry, type GearColors } from './skier/gear';
-import { blend, BODY, BONES, POSES, runPose, solvePose, STAND, type Joint, type Pose } from './skier/pose';
-import { bibTexture, suitMaterial } from './skier/suit';
+import { lowGraphics } from '../../renderer';
+import { swordAndShield } from '../figures/items';
+import { Motion, Owned, PIVOT, type Figure, type SpidiPose } from '../figures/motion';
+import { buildBody, type BodyGeometry } from './body';
+import { cuffGeometry, footGeometry, headGeometry, type GearColors } from './gear';
+import { blend, BODY, BONES, POSES, runPose, solvePose, STAND, type Joint, type Pose } from './pose';
+import { bibTexture, suitMaterial } from './suit';
 
-/** Helmet colours for players 1–4 (concept 3.1): everybody wears the cheese suit. */
-export const SPIDI_COLORS = ['#e8433a', '#2f7fe0', '#3cb44b', '#8d4bd6'];
+/** Helmet colours of the skier for players 1–4: everybody wears the cheese suit. */
+export const HELMET_COLORS = ['#e8433a', '#2f7fe0', '#3cb44b', '#8d4bd6'];
 const CHEESE_YELLOW = '#ffc61a';
 
 /** the figure is modelled life-size and drawn as tall as the capsule of the simulation */
@@ -22,11 +22,11 @@ const STRIDE = 2.5;
 let sharedBody: BodyGeometry | null = null;
 
 /**
- * Spidi: the ski racer from Spidi Ski in his cheese suit, with helmet, goggles, start number and boots.
+ * Käsi: the ski racer from Spidi Ski in his cheese suit, with helmet, goggles, start number and boots.
  * One smooth body bends with its bones; the poses (skier/pose.ts) are blended into each other. Sword and
  * shield only appear while they are used.
  */
-export class SpidiModel implements Figure {
+export class SkierModel implements Figure {
   // he is no rubber ball: only gently squeezed
   private motion = new Motion({ jump: 1.12, land: 0.9, pound: 0.78 });
   private figure = new THREE.Group();
@@ -39,7 +39,7 @@ export class SpidiModel implements Figure {
   private shieldMesh: THREE.Group;
   private own = new Owned();
 
-  constructor(color = SPIDI_COLORS[0], number = 1) {
+  constructor(color = HELMET_COLORS[0], number = 1) {
     const { keep } = this.own;
     const suit = new THREE.Color(CHEESE_YELLOW);
     const colors: GearColors = { suit, dark: new THREE.Color(0x161b28), light: new THREE.Color(0xf4f6fa) };

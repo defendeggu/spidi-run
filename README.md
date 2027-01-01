@@ -41,8 +41,8 @@ die Rangliste ein.
 | ![Altstadt-Dächer](docs/altstadt.jpg) | ![Grossbaustelle](docs/grossbaustelle.jpg) |
 | ![Hafenrundfahrt](docs/hafenrundfahrt.jpg) | ![Bagger](docs/bagger.jpg) |
 
-**Figuren** (Hauptmenü → *Figur*): Spidi, der Skirennfahrer im Käse-Dress, Murmeltier Murmeli, Alpkuh Lotti,
-Roboter Blechbert, Schneemann Flöckli und die Kugel. Alle sind gleich schnell und springen gleich hoch.
+**Figuren** (Hauptmenü → *Figur*): Spidi, die rote Kugel, Murmeltier Murmeli, Alpkuh Lotti,
+Roboter Blechbert, Schneemann Flöckli und Käsi, der Skirennfahrer im Käse-Dress. Alle sind gleich schnell und springen gleich hoch.
 
 ![Alle Figuren](docs/figuren.jpg)
 

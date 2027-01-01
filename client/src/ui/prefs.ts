@@ -38,7 +38,7 @@ export const VOLUMES = [
 
 const KEY = 'spidi-run-prefs';
 
-export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({ name: 'Spieler 1', graphics: 'auto', volume: 0.6, invertY: false, camSpeed: 1, deadZone: 0.15, steering: 'arcade', figure: 'skier', figure2: 'marmot', assist: false, assist2: false, team: 'Team Spidi' });
+export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({ name: 'Spieler 1', graphics: 'auto', volume: 0.6, invertY: false, camSpeed: 1, deadZone: 0.15, steering: 'arcade', figure: 'ball', figure2: 'marmot', assist: false, assist2: false, team: 'Team Spidi' });
 
 export function loadPrefs(): Prefs {
   try {
