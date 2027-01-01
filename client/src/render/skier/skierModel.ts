@@ -22,7 +22,7 @@ const STRIDE = 2.5;
 let sharedBody: BodyGeometry | null = null;
 
 /**
- * Käsi: the ski racer from Spidi Ski in his cheese suit, with helmet, goggles, start number and boots.
+ * Cheesy: the ski racer from Spidi Ski in his cheese suit, with helmet, goggles, start number and boots.
  * One smooth body bends with its bones; the poses (skier/pose.ts) are blended into each other. Sword and
  * shield only appear while they are used.
  */

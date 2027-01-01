@@ -10,7 +10,7 @@ export const FIGURES = [
   { id: 'cow', name: 'Lotti', about: 'Alpkuh mit Glocke', make: (_player = 0, _color = ''): Figure => new ToonFigure(COW) },
   { id: 'robot', name: 'Blechbert', about: 'Roboter aus Blech', make: (_player = 0, _color = ''): Figure => new ToonFigure(ROBOT) },
   { id: 'snowman', name: 'Flöckli', about: 'Schneemann mit Hut', make: (_player = 0, _color = ''): Figure => new ToonFigure(SNOWMAN) },
-  { id: 'skier', name: 'Käsi', about: 'Skirennfahrer im Käse-Dress', make: (player = 0, color = HELMET_COLORS[player]): Figure => new SkierModel(color, player + 1) },
+  { id: 'skier', name: 'Cheesy', about: 'Skirennfahrer im Käse-Dress', make: (player = 0, color = HELMET_COLORS[player]): Figure => new SkierModel(color, player + 1) },
 ] as const;
 
 export type FigureId = (typeof FIGURES)[number]['id'];
