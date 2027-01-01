@@ -74,8 +74,10 @@ try {
   adb('install', '-r', testApk);
   // Android's own hint at the first full screen would take the Back key
   adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
-  // neither may the dialog of a system that is too slow on a busy build machine
-  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
+  // half the resolution, same layout: the build machine draws in software, and a system that is too slow
+  // shows a dialog that takes the Back key
+  adb('shell', 'wm', 'size', '540x1200');
+  adb('shell', 'wm', 'density', '210');
   start();
   await until('Hauptmenü aus der App', `${menu} && location.host === 'appassets.androidplatform.net'`, 120);
   console.log(await evaluate(`navigator.userAgent + ' | ' + innerWidth + 'x' + innerHeight + ' | ' + document.querySelector('.version').textContent`));
@@ -115,7 +117,7 @@ try {
   console.log(`FEHLER: ${e.message}`);
   try {
     shot('fehler');
-    console.log(adb('logcat', '-d', '-s', 'SpidiRun', 'chromium', 'AndroidRuntime').slice(-6000));
+    console.log(adb('logcat', '-d', '-s', 'SpidiRun', 'chromium', 'AndroidRuntime', 'ActivityManager').slice(-6000));
     console.log(adb('logcat', '-d', '-t', '300', '*:W').slice(-12_000));
   } catch {
     /* no device any more */
