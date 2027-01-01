@@ -59,7 +59,7 @@ export function sanitizeProfile(p: unknown, now = Date.now()): Profile | null {
     color: PROFILE_COLORS.find((c) => c === q.color) ?? PROFILE_COLORS[0],
     stars: Object.fromEntries(stars),
     best: Object.fromEntries(best),
-    figure: typeof q.figure === 'string' && LEVEL_ID.test(q.figure) ? q.figure : 'skier',
+    figure: typeof q.figure === 'string' && LEVEL_ID.test(q.figure) ? q.figure : 'ball',
     assist: q.assist === true,
     // a clock that runs ahead must not win for ever
     changed: Number.isFinite(changed) ? Math.min(Math.max(0, Math.round(changed)), now) : 0,

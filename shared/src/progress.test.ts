@@ -21,7 +21,7 @@ describe('profiles', () => {
     }, 1000)!;
     expect(p.name).not.toMatch(/[<>]/);
     expect(p.name.length).toBeLessThanOrEqual(16);
-    expect(p).toMatchObject({ color: PROFILE_COLORS[0], figure: 'skier', changed: 1000, best: { 'w1-l1': 61_234 } });
+    expect(p).toMatchObject({ color: PROFILE_COLORS[0], figure: 'ball', changed: 1000, best: { 'w1-l1': 61_234 } });
     expect(p.stars).toEqual({ 'w1-l1': ['goal'], 'w9-l9': ['red'] });
     expect(p).not.toHaveProperty('extra');
     for (const bad of [null, 'x', {}, { ...base, id: '../../etc' }, { ...base, name: '  ' }]) expect(sanitizeProfile(bad)).toBeNull();

@@ -4,6 +4,13 @@ Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.
 
 ## [Unreleased]
 
+## [0.10.0] – Unveröffentlicht · Spidi ist die rote Kugel
+
+### Geändert
+- **Spidi ist jetzt in allen Spidi-Spielen die rote Kugel.** Sie heisst hier nicht mehr «Kugel», sondern «Spidi», und ist die Standardfigur.
+- Der Skirennfahrer im Käse-Dress heisst neu **Cheesy** und bleibt wählbar. Profile, die ihn gewählt haben, behalten ihn.
+- App-Symbol für Windows und Android mit der roten Kugel.
+
 ## [0.9.0] – 2026-12-27 · Spidi-Stadt, Windows- und Android-App
 
 ### Neu
