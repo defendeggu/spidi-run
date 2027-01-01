@@ -145,6 +145,7 @@ export class ToonFigure implements Figure {
   }
 
   update(dt: number, pos: { x: number; y: number; z: number }, yaw: number, s: SpidiPose) {
+    dt = Math.max(0, dt);
     this.motion.update(dt, pos, yaw, s);
     this.phase += ((s.speed * dt) / this.style.cycle) * Math.PI * 2 * (s.reverse ? -1 : 1);
     const { l, rate } = this.target(s), k = 1 - Math.exp(-rate * dt), n = this.now, r = this.rig;

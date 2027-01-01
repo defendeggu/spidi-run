@@ -26,9 +26,9 @@ function bounds(f: ToonFigure) {
   return box;
 }
 
-const DRESSED = spidi(Object.fromEntries(Object.entries(EXTRAS).map(([id, x]) => [x.slot, id])));
+const DRESSED = Object.fromEntries(Object.entries(EXTRAS).map(([id, x]) => [id, spidi({ [x.slot]: id })]));
 
-describe.each(Object.entries({ BALL, DRESSED, MARMOT, ROBOT, SNOWMAN, COW }))('figure %s', (_, style) => {
+describe.each(Object.entries({ BALL, ...DRESSED, MARMOT, ROBOT, SNOWMAN, COW }))('figure %s', (_, style) => {
   it('stands on the ground and is about as tall as the capsule', () => {
     const f = new ToonFigure(style);
     for (let i = 0; i < 60; i++) f.update(1 / 60, { x: 0, y: 0, z: 0 }, 0, base);
@@ -36,6 +36,13 @@ describe.each(Object.entries({ BALL, DRESSED, MARMOT, ROBOT, SNOWMAN, COW }))('f
     expect(Math.abs(b.min.y)).toBeLessThan(0.03);
     expect(b.max.y).toBeGreaterThan(PLAYER_HEIGHT * 0.9);
     expect(b.max.y).toBeLessThan(PLAYER_HEIGHT * 1.15);
+  });
+
+  it('keeps its body when the first picture comes late and the clock seems to run backwards', () => {
+    const f = new ToonFigure(style);
+    for (const dt of [-60, ...Array.from({ length: 30 }, () => 1 / 60)]) f.update(dt, { x: 0, y: 0, z: 0 }, 0, base);
+    expect(bounds(f).max.y).toBeGreaterThan(PLAYER_HEIGHT * 0.9);
+    expect(bounds(f).max.y).toBeLessThan(PLAYER_HEIGHT * 1.15);
   });
 
   it('stays finite and in one piece in every mode', () => {

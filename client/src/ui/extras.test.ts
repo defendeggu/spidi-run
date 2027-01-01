@@ -27,6 +27,7 @@ it('shows what was earned and how far the rest is', async () => {
   expect([x.wornExtras(anna.id), x.wornExtras(ben.id), x.wornExtras(undefined)]).toEqual([{ hat: 'hut-stroh' }, {}, {}]);
   expect(String(x.extraButtons(anna.id))).toContain('🏝️ Strohhut</button>');
   expect(String(x.extraButtons(anna.id))).not.toContain('zukunft');
+  expect(String(x.extraButtons(anna.id))).toContain('aria-pressed="true"');
   expect(String(x.extraButtons(ben.id))).toContain('Zwei Inselwelten geschafft in Spidi Islands <b>●○</b>');
   expect(x.extraButtons('cccccccc')).toBe('');
   expect([x.shownName(anna), x.shownName(ben)]).toEqual(['Anna 🦸', 'Ben']);

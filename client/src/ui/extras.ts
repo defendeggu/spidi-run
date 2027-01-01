@@ -76,7 +76,7 @@ export function extraButtons(profile: string | undefined, focus = ''): SafeHtml 
   if (!items.length && !open.length) return '';
   const worn = Object.values(wornExtras(profile));
   return html`<div class="extras"><h3>Extras für Spidi</h3>
-    ${items.length ? html`<div class="toggle">${items.map((x) => html`<button class="${worn.includes(x.item) ? 'sel' : ''}" data-a="extra" data-id="${x.item}" aria-pressed="${worn.includes(x.item)}" title="Aus ${namesOf(x.from)}: ${x.title}" ${x.item === focus ? html`autofocus` : ''}>${iconsOf(x.from)} ${EXTRAS[x.item].name}</button>`)}</div>` : ''}
+    ${items.length ? html`<div class="toggle">${items.map((x) => html`<button class="${worn.includes(x.item) ? 'sel' : ''}" data-a="extra" data-id="${x.item}" aria-pressed="${String(worn.includes(x.item))}" title="Aus ${namesOf(x.from)}: ${x.title}" ${x.item === focus ? html`autofocus` : ''}>${iconsOf(x.from)} ${EXTRAS[x.item].name}</button>`)}</div>` : ''}
     ${open.map((x) => html`<p class="hint">🔒 ${EXTRAS[x.item].name}: ${x.title} in ${namesOf(x.from)} <b>${progress(x.steps)}</b></p>`)}
   </div>`;
 }

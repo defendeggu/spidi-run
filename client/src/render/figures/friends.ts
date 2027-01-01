@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import type { Extras } from '@spidi/shared';
 import { noise3, tint } from '../geometry';
 import type { Owned } from './motion';
-import { islandSkin, strawHat } from './spidiExtras';
+import { islandSkin, racingHelmet, strawHat } from './spidiExtras';
 import type { ToonRig, ToonStyle } from './toon';
 
 type At = [number, number, number];
@@ -54,6 +54,7 @@ export const spidi = (extras: Extras = {}): ToonStyle => ({
     head.add(stalk);
     loose.push(stalk);
     if (extras.hat === 'hut-stroh') head.add(strawHat(o));
+    if (extras.hat === 'helm-rennfahrer') head.add(racingHelmet(o));
     for (const a of arms) k.ball(a, red, [0.1, 0.1, 0.1], [0, -0.2, 0]);
     for (const l of legs) k.ball(l, dark, [0.125, 0.09, 0.175], [0, -0.17, -0.03]);
   },

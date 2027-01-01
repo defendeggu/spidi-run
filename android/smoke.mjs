@@ -82,6 +82,20 @@ try {
   await until('Hauptmenü aus der App', `${menu} && location.host === 'appassets.androidplatform.net'`, 120);
   console.log(await evaluate(`navigator.userAgent + ' | ' + innerWidth + 'x' + innerHeight + ' | ' + document.querySelector('.version').textContent`));
   shot('menu');
+  // no pictures while the menus are checked, and pauses between them in the level: drawing without a graphics
+  // card keeps the whole machine busy, until Android calls the app dead
+  await until('Zeichnen angehalten', `(() => {
+    let id = 0, queue = new Map();
+    window.requestAnimationFrame = (f) => (queue.set(++id, f), id);
+    window.cancelAnimationFrame = (i) => queue.delete(i);
+    window.drawOn = () => {
+      const now = queue;
+      queue = new Map();
+      for (const f of now.values()) f(performance.now());
+      setTimeout(window.drawOn, 1000);
+    };
+    return true;
+  })()`);
 
   await click('[data-a="figures"]');
   await until('Figurenwahl', `!!document.querySelector('.menu.figures')`);
@@ -98,6 +112,7 @@ try {
 
   await click('[data-a="timetrial"]');
   await click('[data-a="play"]');
+  await evaluate('drawOn(); true');
   await until('Level mit Bild', `!!document.querySelector('canvas') && !document.querySelector('.menu') && document.getElementById('hud').childElementCount > 0`, 180);
   await pause(8000);
   shot('level');
@@ -117,7 +132,7 @@ try {
   console.log(`FEHLER: ${e.message}`);
   try {
     shot('fehler');
-    console.log(adb('logcat', '-d', '-s', 'SpidiRun', 'chromium', 'AndroidRuntime', 'ActivityManager').slice(-6000));
+    console.log(adb('logcat', '-d', '-s', 'SpidiRun', 'chromium', 'AndroidRuntime', 'ActivityManager').split('\n').filter((l) => /SpidiRun|chromium|AndroidRuntime|ANR|Reason|spidirun|% /.test(l)).join('\n').slice(-9000));
     console.log(adb('logcat', '-d', '-t', '300', '*:W').slice(-12_000));
   } catch {
     /* no device any more */

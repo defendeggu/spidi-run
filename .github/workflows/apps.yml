@@ -116,11 +116,13 @@ jobs:
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
-          image='system-images;android-34;google_apis;x86_64'
-          "$sdk/sdkmanager" --install emulator platform-tools "$image" > /dev/null
+          # without Google services: they set themselves up during the test and overload the emulator until Android hangs
+          image='system-images;android-34;default;x86_64'
+          install() { "$sdk/sdkmanager" --install emulator platform-tools "$image" > /dev/null; }
+          install || { echo "::warning::Download abgebrochen, zweiter Versuch"; sleep 10; install; }
           echo no | "$sdk/avdmanager" create avd -n test -k "$image" -d pixel_6
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
           sleep 5
           kill -0 $! || { cat emulator.log; exit 1; }
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 emulator.log; exit 1; }
