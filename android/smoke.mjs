@@ -76,7 +76,6 @@ try {
   adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
   // half the resolution, same layout: the build machine draws in software, and a system that is too slow
   // shows a dialog that takes the Back key
-  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
   adb('shell', 'wm', 'size', '540x1200');
   adb('shell', 'wm', 'density', '210');
   start();
@@ -132,7 +131,7 @@ try {
   console.log(`FEHLER: ${e.message}`);
   try {
     shot('fehler');
-    console.log(adb('logcat', '-d', '-s', 'SpidiRun', 'chromium', 'AndroidRuntime', 'ActivityManager').slice(-6000));
+    console.log(adb('logcat', '-d', '-s', 'SpidiRun', 'chromium', 'AndroidRuntime', 'ActivityManager').split('\n').filter((l) => /SpidiRun|chromium|AndroidRuntime|ANR|Reason|spidirun|% /.test(l)).join('\n').slice(-9000));
     console.log(adb('logcat', '-d', '-t', '300', '*:W').slice(-12_000));
   } catch {
     /* no device any more */
