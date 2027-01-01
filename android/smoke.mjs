@@ -74,6 +74,8 @@ try {
   adb('install', '-r', testApk);
   // Android's own hint at the first full screen would take the Back key
   adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
+  // neither may the dialog of a system that is too slow on a busy build machine
+  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
   start();
   await until('Hauptmenü aus der App', `${menu} && location.host === 'appassets.androidplatform.net'`, 120);
   console.log(await evaluate(`navigator.userAgent + ' | ' + innerWidth + 'x' + innerHeight + ' | ' + document.querySelector('.version').textContent`));
