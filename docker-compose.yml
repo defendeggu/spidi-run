@@ -5,7 +5,8 @@ services:
     container_name: spidi-run
     restart: unless-stopped
     ports:
-      - "${SPIDI_RUN_PORT:-8091}:8091"
+      # nur IPv4: über IPv6 sähe der Server statt des Besuchers die Adresse von Docker, die Sperre fürs Internet griffe nicht
+      - "0.0.0.0:${SPIDI_RUN_PORT:-8091}:8091"
     volumes:
       # permanente Daten: data/leaderboard.json und data/profiles.json (git-ignoriert)
       - ./data:/app/data

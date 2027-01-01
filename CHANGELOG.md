@@ -10,6 +10,7 @@ Alle wichtigen Änderungen an Spidi Run. Versionen nach [SemVer](https://semver.
 - **Spidi ist jetzt in allen Spidi-Spielen die rote Kugel.** Sie heisst hier nicht mehr «Kugel», sondern «Spidi», und ist die Standardfigur.
 - Der Skirennfahrer im Käse-Dress heisst neu **Cheesy** und bleibt wählbar. Profile, die ihn gewählt haben, behalten ihn.
 - App-Symbol für Windows und Android mit der roten Kugel.
+- **Der Server antwortet nur noch im Heimnetz**, denn er kennt die Namen der Profile. Besucher aus dem Internet bekommen eine Absage. Der Docker-Port ist nur noch über IPv4 offen.
 
 ### Intern
 - Die Personen der Stadt kommen neu als Kopie aus dem Spidi Kit (`client/src/kit/`), der Sammlung der gemeinsamen Modelle aller Spidi-Spiele. Am Aussehen ändert sich nichts. `npm run kit:check` prüft die Kopien, auch in der CI.

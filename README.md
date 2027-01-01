@@ -75,6 +75,9 @@ docker compose up -d --build
 # → http://localhost:8091   (anderer Port: SPIDI_RUN_PORT=9000 docker compose up -d)
 ```
 
+**Nur im Heimnetz:** Der Server antwortet nur Geräten mit privater Adresse und IPv6-Geräten im gleichen Netz. Besucher aus dem
+Internet bekommen eine Absage (403), auch über einen Reverse-Proxy, der ihre Adresse in `X-Forwarded-For` mitgibt.
+
 Entwicklung (Node 22):
 
 ```bash
