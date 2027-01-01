@@ -5,6 +5,7 @@ import { pipeline } from 'node:stream';
 import { createGzip } from 'node:zlib';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { RankedCatalogue } from '@spidi/shared';
+import { fromLan } from './lan';
 import { Leaderboard } from './leaderboard';
 import { Profiles } from './profiles';
 
@@ -205,6 +206,11 @@ export function createApp({ staticDir, dataDir, ranked }: AppOptions) {
   }
 
   const server = createServer((req, res) => {
+    if (!fromLan(req)) {
+      res.writeHead(403, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', connection: 'close' })
+        .end('Spidi Run läuft nur im Heimnetz.');
+      return;
+    }
     let url: URL, pathname: string;
     try {
       url = new URL(req.url ?? '/', 'http://localhost');
